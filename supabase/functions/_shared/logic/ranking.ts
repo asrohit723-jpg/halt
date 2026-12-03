@@ -120,10 +120,12 @@ export function score(c: Candidate, ctx: RankContext): number {
   s += c.penalty_rate * 40;
   s += c.price / 10_000; // tiny weight: ₹100 ≈ 1 point
   if (ctx.departureLocalHour >= 22 && c.is_24h) s -= 25;
+  // Closing soon after collect-by leaves no room if the traveller is late.
+  if (c.closes_at && c.closes_at - c.collect_by < 2 * 3_600_000) s += 10;
   return s;
 }
 
-export function rankCandidates(cands: Candidate[], ctx: RankContext): Candidate[] {
+export function rankCandidates<T extends Candidate>(cands: T[], ctx: RankContext): T[] {
   return [...cands].sort((a, b) => {
     const d = score(a, ctx) - score(b, ctx);
     if (Math.abs(d) > 0.5) return d;

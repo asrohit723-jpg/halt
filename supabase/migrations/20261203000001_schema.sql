@@ -47,7 +47,7 @@ create table public.profiles (
 -- ---------------------------------------------------------------- spots
 create table public.spots (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references auth.users(id) on delete cascade,
+  owner_id uuid references auth.users(id) on delete set null,
   market_code text not null references public.markets(code),
   name text not null check (char_length(name) between 1 and 60),
   type text not null check (type in ('cafe','restaurant','hotel','shop','other')),
@@ -133,6 +133,7 @@ create table public.bookings (
   flag_reason text,
   flag_clears_at timestamptz,
   manual_release boolean not null default false,
+  release_verified_until timestamptz, -- set by a correct pickup code or a logged ID check
   moved_from_spot_id uuid references public.spots(id),
   expires_at timestamptz, -- pending_payment expiry
   reminders jsonb not null default '{}',

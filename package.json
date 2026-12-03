@@ -68,7 +68,8 @@
     "eval": "node scripts/run-eval.mjs",
     "policies": "node scripts/build-policies.mjs",
     "seed": "node scripts/seed.mjs",
-    "tags": "node scripts/build-tag-sheet.mjs"
+    "tags": "node scripts/build-tag-sheet.mjs",
+    "check:functions": "sh scripts/check-functions.sh"
   },
   "private": true
 }

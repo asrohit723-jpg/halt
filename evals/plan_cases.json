@@ -1,0 +1,52 @@
+[
+  {
+    "id": "en-demo",
+    "sentence": "2 bags, flight from Chennai airport at 9 PM, visiting Mylapore temple then Marina beach",
+    "expected": { "departure": "Chennai Airport", "time": "21:00", "transport": "domestic_flight", "bags": 2, "stops": ["Mylapore", "Marina"] }
+  },
+  {
+    "id": "de-demo",
+    "sentence": "2 Taschen, Inlandsflug ab Flughafen Chennai um 21 Uhr, erst Kapaleeshwarar-Tempel, dann Marina Beach",
+    "expected": { "departure": "Chennai Airport", "time": "21:00", "transport": "domestic_flight", "bags": 2, "stops": ["Kapaleeshwar", "Marina"] }
+  },
+  {
+    "id": "en-train",
+    "sentence": "One suitcase, train from Chennai Central at 11:30 PM, shopping in T Nagar first",
+    "expected": { "departure": "Chennai Central", "time": "23:30", "transport": "train", "bags": 1, "stops": ["T Nagar"] }
+  },
+  {
+    "id": "en-intl",
+    "sentence": "3 bags, international flight from Chennai airport at 2:15 AM, dinner at Marina beach",
+    "expected": { "departure": "Chennai Airport", "time": "02:15", "transport": "international_flight", "bags": 3, "stops": ["Marina"] }
+  },
+  {
+    "id": "en-bus",
+    "sentence": "2 backpacks, bus from Koyambedu at 10 PM, visiting Mylapore",
+    "expected": { "departure": "Koyambedu", "time": "22:00", "transport": "bus", "bags": 2, "stops": ["Mylapore"] }
+  },
+  {
+    "id": "fr-flight",
+    "sentence": "2 valises, vol depuis l'aéroport de Chennai à 21h30, puis Marina beach",
+    "expected": { "departure": "Chennai Airport", "time": "21:30", "transport": "domestic_flight", "bags": 2, "stops": ["Marina"] }
+  },
+  {
+    "id": "de-london",
+    "sentence": "1 Koffer, Zug ab King's Cross um 19:45, vorher British Museum",
+    "expected": { "departure": "King's Cross", "time": "19:45", "transport": "train", "bags": 1, "stops": ["British Museum"] }
+  },
+  {
+    "id": "hi-flight",
+    "sentence": "2 बैग, चेन्नई हवाई अड्डे से रात 9 बजे फ्लाइट, पहले मरीना बीच",
+    "expected": { "departure": "Chennai Airport", "time": "21:00", "transport": "domestic_flight", "bags": 2, "stops": ["Marina"] }
+  },
+  {
+    "id": "ta-train",
+    "sentence": "1 பை, எழும்பூர் ரயில் நிலையத்திலிருந்து இரவு 10:30 மணிக்கு ரயில், பிறகு மெரினா கடற்கரை",
+    "expected": { "departure": "Egmore", "time": "22:30", "transport": "train", "bags": 1, "stops": ["Marina"] }
+  },
+  {
+    "id": "en-london-victoria",
+    "sentence": "2 bags, coach from Victoria coach station at 8 PM, lunch near King's Cross",
+    "expected": { "departure": "Victoria", "time": "20:00", "transport": "bus", "bags": 2, "stops": ["King's Cross"] }
+  }
+]

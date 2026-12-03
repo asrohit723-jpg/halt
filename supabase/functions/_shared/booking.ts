@@ -1,0 +1,309 @@
+// Domain helpers shared by the Edge Functions.
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
+
+import { env, fromDbError, HttpError, must } from './http.ts';
+import { cryptoProvider as _cp, idem, recordBagHours, stripe } from './stripe.ts';
+import type { HoursRow } from './logic/hours.ts';
+import { localDateString, type SpotForFilter } from './logic/ranking.ts';
+import { normaliseBookingCode, signBookingQr, verifyBookingQr } from './logic/codes.ts';
+import { applyCredits, captureAmount, priceForBag, revenueSplit, type MarketPricing } from './logic/pricing.ts';
+import type { Transport } from './logic/collectBy.ts';
+import { SLOT_HOLDING_STATUSES } from './logic/slots.ts';
+void _cp;
+
+export interface Market extends MarketPricing {
+  code: string;
+  transport_buffers: Record<Transport, number>;
+  safety_margin_min: number;
+  photo_retention_days: number;
+  credit_packs: number[];
+  tax_label: string;
+  default_timezone: string;
+}
+
+const marketCache = new Map<string, { at: number; m: Market }>();
+
+export async function getMarket(db: SupabaseClient, code: string): Promise<Market> {
+  const c = marketCache.get(code);
+  if (c && Date.now() - c.at < 60_000) return c.m;
+  const m = must(await db.from('markets').select('*').eq('code', code).single()) as Market;
+  m.tax_rate = Number(m.tax_rate);
+  marketCache.set(code, { at: Date.now(), m });
+  return m;
+}
+
+export async function addEvent(
+  db: SupabaseClient,
+  bookingId: string,
+  type: string,
+  actorId: string | null,
+  detail: Record<string, unknown> = {},
+  bagId: string | null = null,
+) {
+  const { error } = await db.from('custody_events').insert({ booking_id: bookingId, bag_id: bagId, type, actor_id: actorId, detail });
+  if (error) console.error('custody event failed', error.message);
+}
+
+export async function transition(db: SupabaseClient, bookingId: string, to: string) {
+  const { data, error } = await db.rpc('booking_transition', { p_booking: bookingId, p_to: to });
+  if (error) throw fromDbError(error);
+  return data;
+}
+
+/** Spots with their hours and slot-holding bookings, ready for the hard filters. */
+export async function spotsForFilter(
+  db: SupabaseClient,
+  query: { ids?: string[]; bbox?: { minLat: number; maxLat: number; minLng: number; maxLng: number }; market?: string },
+  from: number,
+  to: number,
+) {
+  let q = db
+    .from('spots')
+    .select(
+      'id, owner_id, market_code, name, type, lat_approx, lng_approx, landmark, timezone, capacity, status, closed_today_date, full_today_date, held_outside_halt, held_outside_date, offer_text, storefront_photo, rating_avg, rating_count, ai_summary, ai_summary_translations, is_featured, is_24h, spot_hours(weekday, opens, closes)',
+    )
+    .eq('status', 'approved');
+  if (query.ids) q = q.in('id', query.ids);
+  if (query.market) q = q.eq('market_code', query.market);
+  if (query.bbox)
+    q = q
+      .gte('lat_approx', query.bbox.minLat)
+      .lte('lat_approx', query.bbox.maxLat)
+      .gte('lng_approx', query.bbox.minLng)
+      .lte('lng_approx', query.bbox.maxLng);
+  const spots = must(await q.limit(200)) as any[];
+  if (!spots.length) return [];
+  const ids = spots.map((s) => s.id);
+  const bookings = must(
+    await db
+      .from('bookings')
+      .select('id, spot_id, status, bag_count, drop_at, collect_by, handover_until, bags(released_at)')
+      .in('spot_id', ids)
+      .in('status', SLOT_HOLDING_STATUSES as unknown as string[])
+      .lt('drop_at', new Date(to).toISOString()),
+  ) as any[];
+  return spots.map((s) => {
+    const own = bookings.filter((b) => b.spot_id === s.id);
+    const today = localDateString(from, s.timezone);
+    const f: SpotForFilter & { raw: any } = {
+      id: s.id,
+      status: s.status,
+      timezone: s.timezone,
+      is_24h: s.is_24h,
+      capacity: s.capacity,
+      held_outside_halt: s.held_outside_date === today ? s.held_outside_halt : 0,
+      closed_today_date: s.closed_today_date,
+      full_today_date: s.full_today_date,
+      hours: (s.spot_hours ?? []).map((h: any) => ({ weekday: h.weekday, opens: h.opens, closes: h.closes })) as HoursRow[],
+      bookings: own.map((b) => ({
+        id: b.id,
+        status: b.status,
+        bag_count: b.bag_count - (b.bags ?? []).filter((g: any) => g.released_at).length,
+        drop_at: Date.parse(b.drop_at),
+        collect_by: Math.max(Date.parse(b.collect_by), b.handover_until ? Date.parse(b.handover_until) : 0),
+      })),
+      raw: s,
+    };
+    return f;
+  });
+}
+
+export async function qrFor(bookingId: string) {
+  return signBookingQr(bookingId, env('QR_SIGNING_SECRET'));
+}
+
+/** Resolves a scanned QR or a typed booking code to a booking the host owns. */
+export async function bookingForHost(db: SupabaseClient, hostId: string, ref: { qr?: string; code?: string }) {
+  let id: string | null = null;
+  if (ref.qr) {
+    id = await verifyBookingQr(ref.qr, env('QR_SIGNING_SECRET'));
+    if (!id) throw new HttpError(400, 'bad_qr', 'This QR code is not a valid Halt booking.');
+  }
+  let q = db.from('bookings').select('*, spots!bookings_spot_id_fkey(id, owner_id, name, timezone, market_code)');
+  if (id) q = q.eq('id', id);
+  else if (ref.code) q = q.eq('booking_code', normaliseBookingCode(ref.code));
+  else throw new HttpError(400, 'invalid_input');
+  const b = must(await q.maybeSingle()) as any;
+  if (!b) throw new HttpError(404, 'not_found', 'No booking with this code.');
+  if (b.spots.owner_id !== hostId) throw new HttpError(403, 'not_your_spot', 'This booking is for another spot.');
+  return b;
+}
+
+export async function bookingForTraveller(db: SupabaseClient, userId: string, bookingId: string) {
+  const b = must(
+    await db.from('bookings').select('*, spots!bookings_spot_id_fkey(id, owner_id, name, timezone, market_code)').eq('id', bookingId).maybeSingle(),
+  ) as any;
+  if (!b || b.traveller_id !== userId) throw new HttpError(404, 'not_found');
+  return b;
+}
+
+export async function holdPayment(db: SupabaseClient, bookingId: string) {
+  const { data } = await db
+    .from('payments')
+    .select('*')
+    .eq('booking_id', bookingId)
+    .eq('kind', 'hold')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data as any;
+}
+
+/** Cancels the card hold for a booking (cancel, reject without move, no-show, expiry). */
+export async function cancelHold(db: SupabaseClient, bookingId: string, reason: string) {
+  const p = await holdPayment(db, bookingId);
+  if (!p?.stripe_payment_intent_id) {
+    // No PaymentIntent yet (Checkout not completed): expire the Checkout Session instead.
+    if (p?.stripe_checkout_session_id && p.status === 'created') {
+      try {
+        await stripe().checkout.sessions.expire(p.stripe_checkout_session_id);
+      } catch {
+        /* already expired or completed */
+      }
+      await db.from('payments').update({ status: 'expired' }).eq('id', p.id);
+    }
+    return;
+  }
+  if (['canceled', 'captured', 'succeeded'].includes(p.status)) return;
+  try {
+    await stripe().paymentIntents.cancel(
+      p.stripe_payment_intent_id,
+      { cancellation_reason: reason === 'abandoned' ? 'abandoned' : 'requested_by_customer' },
+      { idempotencyKey: idem(bookingId, 'cancel') },
+    );
+  } catch (e) {
+    console.warn('cancel hold', (e as Error).message);
+  }
+  await db.from('payments').update({ status: 'canceled' }).eq('id', p.id);
+}
+
+/** Prices one bag from its own check-in to its release. */
+export function bagPrice(m: MarketPricing, checkedInAt: string, releasedAt: number) {
+  return priceForBag(m, releasedAt - Date.parse(checkedInAt));
+}
+
+/**
+ * Runs after the last bag is released: credits first, then capture the remainder on the hold,
+ * charge anything above the hold off-session, write the ledger and the meter event.
+ * Never throws for payment failures: the bags are already released.
+ */
+export async function settleBooking(db: SupabaseClient, bookingId: string, actorId: string | null) {
+  const b = must(await db.from('bookings').select('*, spots!bookings_spot_id_fkey(owner_id)').eq('id', bookingId).single()) as any;
+  const m = await getMarket(db, b.market_code);
+  const bags = must(await db.from('bags').select('amount, checked_in_at, released_at').eq('booking_id', bookingId)) as any[];
+  const total = bags.reduce((a, g) => a + (g.amount ?? 0), 0);
+  const bagHours = bags.reduce(
+    (a, g) => a + Math.max(1, Math.ceil((Date.parse(g.released_at ?? new Date().toISOString()) - Date.parse(g.checked_in_at)) / 3_600_000)),
+    0,
+  );
+
+  // Credits (same currency only).
+  let fromCredits = 0;
+  if (b.traveller_id) {
+    const { data: bal } = await db.from('credit_balances').select('amount').eq('user_id', b.traveller_id).eq('currency', b.currency).maybeSingle();
+    fromCredits = applyCredits(total, bal?.amount ?? 0).fromCredits;
+    if (fromCredits > 0) {
+      const r = await db.rpc('credit_add', {
+        p_user: b.traveller_id, p_currency: b.currency, p_amount: -fromCredits, p_reason: 'booking', p_booking: bookingId, p_pi: null,
+      });
+      if (r.error) fromCredits = 0; // balance changed concurrently; charge the card instead
+    }
+  }
+  let fromCard = total - fromCredits;
+  const cap = captureAmount(m, fromCard);
+  const raisedToMinimum = cap.raisedToMinimum;
+  fromCard = cap.amount;
+
+  const hold = await holdPayment(db, bookingId);
+  let captured = 0;
+  let failed = false;
+  let stripeFee = 0;
+  const pi = hold?.stripe_payment_intent_id as string | undefined;
+  try {
+    if (!pi) throw new Error('no payment intent');
+    if (fromCard === 0) {
+      await stripe().paymentIntents.cancel(pi, {}, { idempotencyKey: idem(bookingId, 'cancel_covered') });
+      await db.from('payments').update({ status: 'canceled' }).eq('id', hold.id);
+    } else {
+      const onHold = Math.min(fromCard, hold.held_amount);
+      const res = await stripe().paymentIntents.capture(
+        pi,
+        { amount_to_capture: onHold, expand: ['latest_charge.balance_transaction'] },
+        { idempotencyKey: idem(bookingId, 'capture') },
+      );
+      captured = res.amount_received ?? onHold;
+      const bt = (res.latest_charge as any)?.balance_transaction;
+      if (bt && typeof bt === 'object') stripeFee += bt.fee ?? 0;
+      await db.from('payments').update({ status: 'captured', captured_amount: captured }).eq('id', hold.id);
+
+      const above = fromCard - onHold;
+      if (above > 0) {
+        // Extension, overnight or overstay beyond the hold: charge the saved card off-session.
+        const full = await stripe().paymentIntents.retrieve(pi);
+        const over = await stripe().paymentIntents.create(
+          {
+            amount: above,
+            currency: b.currency.toLowerCase(),
+            customer: (full.customer as string) ?? undefined,
+            payment_method: (full.payment_method as string) ?? undefined,
+            off_session: true,
+            confirm: true,
+            metadata: { booking_id: bookingId, kind: 'overage' },
+          },
+          { idempotencyKey: idem(bookingId, 'overage') },
+        );
+        await db.from('payments').insert({
+          booking_id: bookingId, user_id: b.traveller_id, stripe_payment_intent_id: over.id, kind: 'overage',
+          status: over.status, held_amount: 0, captured_amount: over.status === 'succeeded' ? above : 0, currency: b.currency,
+        });
+        if (over.status !== 'succeeded') throw new Error(`overage ${over.status}`);
+        captured += above;
+      }
+    }
+  } catch (e) {
+    console.warn('settle payment failed', (e as Error).message);
+    failed = true;
+  }
+
+  // Ledger: split the full price (credits included). The host is paid regardless of card failure.
+  const split = revenueSplit(m, total, b.bag_count);
+  const availableAt = b.flagged ? null : new Date(Date.now() + 24 * 3_600_000).toISOString();
+  await db.from('ledger_entries').insert([
+    { booking_id: bookingId, host_id: b.spots.owner_id, party: 'host', amount: split.host, currency: b.currency, status: 'on_hold', available_at: availableAt },
+    { booking_id: bookingId, party: 'platform', amount: split.platform - stripeFee, currency: b.currency, status: 'on_hold', available_at: availableAt },
+    ...(stripeFee ? [{ booking_id: bookingId, party: 'stripe_fee', amount: stripeFee, currency: b.currency, status: 'paid' }] : []),
+  ]);
+
+  const now = new Date().toISOString();
+  if (failed) {
+    if (b.status !== 'payment_failed') await transition(db, bookingId, 'payment_failed');
+    await db.from('bookings').update({ final_amount: total, credits_used: fromCredits, released_at: now }).eq('id', bookingId);
+    if (b.traveller_id) await db.from('profiles').update({ blocked_reason: 'payment_failed' }).eq('user_id', b.traveller_id);
+    await addEvent(db, bookingId, 'payment_failed', actorId, { amount: fromCard });
+  } else {
+    await transition(db, bookingId, 'released');
+    await db.from('bookings').update({ final_amount: total, credits_used: fromCredits, released_at: now }).eq('id', bookingId);
+    await addEvent(db, bookingId, 'payment_captured', actorId, { amount: captured, credits: fromCredits, raised_to_minimum: raisedToMinimum });
+  }
+
+  // Usage meter (bag-hours) tied to the Stripe Customer.
+  if (b.traveller_id) {
+    const { data: prof } = await db.from('profiles').select('stripe_customer_id').eq('user_id', b.traveller_id).maybeSingle();
+    await recordBagHours(prof?.stripe_customer_id ?? null, bagHours, `halt:${bookingId}:bag_hours`);
+  }
+
+  return {
+    total,
+    from_credits: fromCredits,
+    from_card: failed ? 0 : fromCard,
+    captured,
+    hold: b.hold_amount,
+    host_earned: split.host,
+    tax: split.tax,
+    tax_rate: m.tax_rate,
+    tax_label: m.tax_label,
+    currency: b.currency,
+    raised_to_minimum: raisedToMinimum,
+    payment_failed: failed,
+  };
+}

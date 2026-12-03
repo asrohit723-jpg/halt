@@ -1,4 +1,6 @@
 // AI providers: Gemini (text + images), Groq as automatic text fallback.
+// Text tasks are "hedged": if Gemini has not answered within HEDGE_MS, Groq is asked too and the first
+// valid answer wins, so a slow or overloaded Gemini never makes the traveller wait long.
 // System instructions are fixed here on the server. Every output is validated with zod by the caller.
 // No names, phone numbers or emails are ever sent; only bag photos are sent as images.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
@@ -6,7 +8,9 @@ import { z } from 'npm:zod@4.6.7';
 
 import { sha256Hex } from './logic/codes.ts';
 
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 5000; // Gemini, text
+const GROQ_TIMEOUT_MS = 4000;
+const HEDGE_MS = 1500;
 
 export interface AiResult<T> {
   data: T | null;
@@ -35,7 +39,7 @@ async function callGemini(
   system: string,
   parts: Record<string, unknown>[],
   jsonSchema: Record<string, unknown> | null,
-  timeout: number,
+  signal: AbortSignal,
 ): Promise<unknown> {
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) throw new Error('no_key');
@@ -54,7 +58,7 @@ async function callGemini(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify(body(true)),
-    signal: AbortSignal.timeout(timeout),
+    signal,
   });
   if (r.status === 400) {
     // Some models reject parts of a schema or the thinking level; retry plain JSON mode (zod still validates).
@@ -64,7 +68,7 @@ async function callGemini(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify(plain),
-      signal: AbortSignal.timeout(timeout),
+      signal,
     });
   }
   if (!r.ok) throw new Error(`gemini_${r.status}`);
@@ -73,7 +77,7 @@ async function callGemini(
   return extractJson(text);
 }
 
-async function callGroq(system: string, user: string, timeout: number): Promise<unknown> {
+async function callGroq(system: string, user: string, signal: AbortSignal): Promise<unknown> {
   const key = Deno.env.get('GROQ_API_KEY');
   if (!key) throw new Error('no_key');
   const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -88,7 +92,7 @@ async function callGroq(system: string, user: string, timeout: number): Promise<
       response_format: { type: 'json_object' },
       max_tokens: 1500,
     }),
-    signal: AbortSignal.timeout(timeout),
+    signal,
   });
   if (!r.ok) throw new Error(`groq_${r.status}`);
   const j = await r.json();
@@ -100,8 +104,9 @@ async function logRun(db: SupabaseClient, fn: string, provider: string | null, m
 }
 
 /**
- * Text task: Gemini first, Groq on failure. Returns null data when both fail, so the caller
- * can fall back to code. Each attempt is logged to ai_runs.
+ * Text task: Gemini first; Groq joins after HEDGE_MS or as soon as Gemini fails, and the first valid
+ * answer wins (the other request is cancelled). Returns null data when both fail, so the caller can
+ * fall back to code. Every finished attempt is logged to ai_runs; a cancelled loser is not.
  */
 export async function aiText<T>(
   db: SupabaseClient,
@@ -113,33 +118,51 @@ export async function aiText<T>(
   timeout = TIMEOUT_MS,
 ): Promise<AiResult<T>> {
   const hash = (await sha256Hex(`${fn}:${user}`)).slice(0, 16);
-  let t0 = Date.now();
-  try {
-    const raw = await callGemini(system, [{ text: user }], jsonSchema, timeout);
-    const p = schema.safeParse(raw);
-    if (p.success) {
-      await logRun(db, fn, 'gemini', geminiModel(), Date.now() - t0, 'ok', hash);
-      return { data: p.data, provider: 'gemini', outcome: 'ok' };
+  const done = new AbortController();
+
+  const attempt = async (provider: 'gemini' | 'groq'): Promise<{ data: T; provider: 'gemini' | 'groq' }> => {
+    if (done.signal.aborted) throw new Error('not_needed');
+    const t0 = Date.now();
+    const model = provider === 'gemini' ? geminiModel() : groqModel();
+    const signal = AbortSignal.any([done.signal, AbortSignal.timeout(provider === 'gemini' ? timeout : GROQ_TIMEOUT_MS)]);
+    let raw: unknown;
+    try {
+      raw = provider === 'gemini' ? await callGemini(system, [{ text: user }], jsonSchema, signal) : await callGroq(system, user, signal);
+    } catch (e) {
+      if (!done.signal.aborted) {
+        await logRun(db, fn, provider, model, Date.now() - t0, (e as Error).name === 'TimeoutError' ? 'timeout' : 'error', hash);
+      }
+      throw e;
     }
-    await logRun(db, fn, 'gemini', geminiModel(), Date.now() - t0, 'invalid', hash);
-  } catch (e) {
-    const timeoutHit = (e as Error).name === 'TimeoutError';
-    await logRun(db, fn, 'gemini', geminiModel(), Date.now() - t0, timeoutHit ? 'timeout' : 'error', hash);
-  }
-  t0 = Date.now();
-  try {
-    const raw = await callGroq(system, user, timeout);
     const p = schema.safeParse(raw);
-    if (p.success) {
-      await logRun(db, fn, 'groq', groqModel(), Date.now() - t0, 'fallback_groq', hash);
-      return { data: p.data, provider: 'groq', outcome: 'fallback_groq' };
+    if (!p.success) {
+      await logRun(db, fn, provider, model, Date.now() - t0, 'invalid', hash);
+      throw new Error('invalid');
     }
-    await logRun(db, fn, 'groq', groqModel(), Date.now() - t0, 'invalid', hash);
-  } catch (e) {
-    await logRun(db, fn, 'groq', groqModel(), Date.now() - t0, (e as Error).name === 'TimeoutError' ? 'timeout' : 'error', hash);
+    await logRun(db, fn, provider, model, Date.now() - t0, provider === 'gemini' ? 'ok' : 'fallback_groq', hash);
+    return { data: p.data, provider };
+  };
+
+  const gemini = attempt('gemini');
+  const groq = new Promise<void>((start) => {
+    const t = setTimeout(start, HEDGE_MS);
+    gemini.then(
+      () => clearTimeout(t), // Gemini answered first: Groq is never asked.
+      () => {
+        clearTimeout(t);
+        start();
+      },
+    );
+  }).then(() => attempt('groq'));
+
+  try {
+    const won = await Promise.any([gemini, groq]);
+    done.abort();
+    return { data: won.data, provider: won.provider, outcome: won.provider === 'gemini' ? 'ok' : 'fallback_groq' };
+  } catch {
+    await logRun(db, fn, null, null, 0, 'fallback_code', hash);
+    return { data: null, provider: null, outcome: 'fallback_code' };
   }
-  await logRun(db, fn, null, null, 0, 'fallback_code', hash);
-  return { data: null, provider: null, outcome: 'fallback_code' };
 }
 
 /** Image task (Gemini only; Groq has no image fallback here). */
@@ -157,7 +180,7 @@ export async function aiImages<T>(
   const t0 = Date.now();
   try {
     const parts = [...images.map((i) => ({ inline_data: { mime_type: i.mime, data: i.b64 } })), { text }];
-    const raw = await callGemini(system, parts, jsonSchema, timeout);
+    const raw = await callGemini(system, parts, jsonSchema, AbortSignal.timeout(timeout));
     const p = schema.safeParse(raw);
     await logRun(db, fn, 'gemini', geminiModel(), Date.now() - t0, p.success ? 'ok' : 'invalid', hash);
     return p.success ? { data: p.data, provider: 'gemini', outcome: 'ok' } : { data: null, provider: 'gemini', outcome: 'invalid' };

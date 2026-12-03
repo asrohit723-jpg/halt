@@ -79,7 +79,17 @@ export interface PlanQuestion {
   missing: string[];
 }
 
+/** Resolves to undefined if the promise takes longer than ms. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+}
+
+/** The traveller's position if it is quick to get; planning never waits more than ~3 s for GPS. */
 async function currentOrigin(): Promise<{ lat: number; lng: number } | undefined> {
+  return within(readOrigin(), 3000).catch(() => undefined);
+}
+
+async function readOrigin(): Promise<{ lat: number; lng: number } | undefined> {
   try {
     const perm = await Location.getForegroundPermissionsAsync();
     if (!perm.granted) {

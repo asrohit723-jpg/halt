@@ -8,7 +8,10 @@ export const tabScreenOptions = {
   tabBarActiveTintColor: colors.accent,
   tabBarInactiveTintColor: colors.muted,
   tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginBottom: Platform.OS === 'web' ? 6 : 0 },
-  tabBarStyle: { borderTopColor: colors.border, borderTopWidth: 1, backgroundColor: '#fff', height: Platform.OS === 'web' ? 64 : undefined, paddingTop: 6 },
+  tabBarStyle: Platform.select({
+    web: { borderTopColor: colors.border, borderTopWidth: 1, backgroundColor: '#fff', height: 64, paddingTop: 6 },
+    default: { borderTopColor: colors.border, borderTopWidth: 1, backgroundColor: '#fff' },
+  }),
 };
 
 /** Outline icon, filled when focused. */

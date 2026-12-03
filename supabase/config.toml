@@ -17,3 +17,7 @@ verify_jwt = false
 # Called by pg_cron with a shared secret header.
 [functions.scheduler]
 verify_jwt = false
+
+# Stripe Checkout returns here (https), and it redirects straight back into the app.
+[functions.checkout_return]
+verify_jwt = false

@@ -18,4 +18,3 @@ export const supabase = createClient(url || 'https://placeholder.supabase.co', k
 });
 
 export const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
-export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? '';

@@ -53,7 +53,7 @@ cp .env.example .env    # fill in the values (never commit .env)
    ```
 3. Set the function secrets (values from your `.env`):
    ```bash
-   npx supabase secrets set STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... GEMINI_API_KEY=... GEMINI_MODEL=gemini-3.5-flash-lite GROQ_API_KEY=... GROQ_MODEL=openai/gpt-oss-20b QR_SIGNING_SECRET=... CODE_PEPPER=... CRON_SECRET=... WEB_URL=https://<your-web-build>
+   npx supabase secrets set STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... GEMINI_API_KEY=... GEMINI_MODEL=gemini-3.5-flash-lite GROQ_API_KEY=... GROQ_MODEL=openai/gpt-oss-20b QR_SIGNING_SECRET=... CODE_PEPPER=... CRON_SECRET=...
    ```
    Generate the random secrets with `openssl rand -hex 32`. Add `GOOGLE_MAPS_KEY_SERVER` if you have one.
 4. Deploy the functions:
@@ -85,7 +85,7 @@ Sign in to Xcode with a free Apple ID; on the iPhone trust the profile under Set
 
 **Android APK:** `npx eas-cli@latest build -p android --profile preview`
 
-**Web:** `npx expo export -p web` and deploy `dist/` to EAS Hosting (`npx eas-cli@latest deploy`), Netlify or Vercel (SPA rewrites are included). Set `EXPO_PUBLIC_WEB_URL` and the `WEB_URL` secret to its https URL — Stripe returns there (`/checkout-return`), which redirects back into the app.
+**Payment return:** Stripe Checkout opens in an in-app secure browser and returns to the `checkout_return` Edge Function, which redirects straight back into the app (`halt://booking/<id>`, or `exp://…` in Expo Go). No web hosting is needed.
 
 Before demo day, open the Supabase dashboard so a paused free project wakes up.
 

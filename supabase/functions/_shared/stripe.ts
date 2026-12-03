@@ -29,12 +29,21 @@ export async function ensureCustomer(db: SupabaseClient, userId: string, email: 
   return c.id;
 }
 
-export function webUrl(): string {
-  const u = Deno.env.get('WEB_URL') ?? '';
-  if (!u.startsWith('https://') && !u.startsWith('http://localhost')) {
-    throw new HttpError(500, 'not_configured', 'WEB_URL (https URL of the web build) is not set');
-  }
-  return u.replace(/\/$/, '');
+/**
+ * Stripe only accepts https success/cancel URLs. Halt's own `checkout_return` function is that
+ * https page: it immediately redirects the phone back into the app (halt:// or exp:// in Expo Go),
+ * so no website is needed.
+ */
+export function returnPageUrl(): string {
+  const base = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
+  if (!base.startsWith('https://')) throw new HttpError(500, 'not_configured', 'SUPABASE_URL is not set');
+  return `${base}/functions/v1/checkout_return`;
+}
+
+/** Only deep links back into Halt (installed app or Expo Go), or a local dev page. Prevents open redirects. */
+export function safeAppReturn(base: string): string {
+  if (/^(halt|exp|exps):\/\//.test(base) || /^http:\/\/localhost(:\d+)?\//.test(base)) return base;
+  throw new HttpError(400, 'bad_return_url');
 }
 
 const METER_EVENT = 'halt_bag_hours';

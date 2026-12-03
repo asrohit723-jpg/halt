@@ -1,7 +1,7 @@
 // start_checkout: atomic slot lock (pending_payment, 10 min) + Stripe Checkout with manual capture.
 import { handler, HttpError, must, rateLimit, z } from '../_shared/http.ts';
 import { getMarket } from '../_shared/booking.ts';
-import { ensureCustomer, idem, stripe, webUrl } from '../_shared/stripe.ts';
+import { ensureCustomer, idem, returnPageUrl, safeAppReturn, stripe } from '../_shared/stripe.ts';
 import { holdAmount } from '../_shared/logic/pricing.ts';
 
 const Place = z.object({ name: z.string().max(120), lat: z.number(), lng: z.number() });
@@ -25,12 +25,6 @@ const shape = {
     .optional(),
 };
 
-/** Only deep links back into Halt (Expo Go or the installed app) or the web build. */
-function safeReturn(base: string, web: string): string {
-  if (/^(halt|exp|exps):\/\//.test(base) || base.startsWith(web) || base.startsWith('http://localhost')) return base;
-  throw new HttpError(400, 'bad_return_url');
-}
-
 Deno.serve(
   handler({ name: 'start_checkout', shape }, async ({ body, user, db, ip }) => {
     await rateLimit(db, `pay:${user.id}`, 3, 60);
@@ -47,8 +41,8 @@ Deno.serve(
     if (!spot) throw new HttpError(404, 'not_found');
     const m = await getMarket(db, spot.market_code);
     const hold = holdAmount(m, body.bags, drop, collect);
-    const web = webUrl();
-    const returnBase = safeReturn(body.return_base, web);
+    const returnBase = safeAppReturn(body.return_base);
+    const page = returnPageUrl();
 
     const { data: booking, error } = await db.rpc('reserve_booking', {
       p_traveller: user.id,
@@ -71,7 +65,7 @@ Deno.serve(
     const b = booking as any;
 
     const customer = await ensureCustomer(db, user.id, user.email);
-    const ret = (extra: string) => `${web}/checkout-return?booking=${b.id}${extra}&app=${encodeURIComponent(returnBase)}`;
+    const ret = (extra: string) => `${page}?booking=${b.id}${extra}&app=${encodeURIComponent(returnBase)}`;
     const session = await stripe().checkout.sessions.create(
       {
         mode: 'payment',

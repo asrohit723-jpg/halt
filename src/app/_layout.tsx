@@ -33,7 +33,6 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ headerShown: false }} />
             <Stack.Screen name="(traveller)" options={{ headerShown: false }} />
             <Stack.Screen name="(host)" options={{ headerShown: false }} />
-            <Stack.Screen name="checkout-return" options={{ headerShown: false }} />
             <Stack.Screen name="pickup/[id]" options={{ presentation: 'modal', title: t('booking.pickupTitle') }} />
           </Stack>
         </AuthProvider>

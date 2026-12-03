@@ -32,6 +32,7 @@ Choices made where the PRD left room, in build order. Each one keeps the demo sc
 ## Backend
 
 - **Stripe SDK** `npm:stripe@23.2.0` (API `2026-11-18`) with the fetch HTTP client and SubtleCrypto provider in Deno. Checkout uses `payment_intent_data.capture_method = 'manual'` and `setup_future_usage = 'off_session'`; names checked against the SDK's type definitions.
+- **Checkout return without a website.** Stripe needs an https success URL, so it returns to the `checkout_return` Edge Function (no JWT), which 302-redirects into the app. It only redirects to `halt://`, `exp://`, `exps://` or `http://localhost` and a UUID booking id; anything else gets a plain "go back to the app" page. This replaces the PRD's web-build return page.
 - **Checkout session expiry** is 31 minutes (Stripe's minimum is 30). The booking's own 10-minute `pending_payment` window is enforced by the scheduler, which expires the session and the booking; a payment that completes later is cancelled by the webhook.
 - **Rejected bookings keep their hold** for 30 minutes so "Move my booking here" needs no second payment; after that the scheduler cancels the hold.
 - **Pickup codes are not request-logged.** `issue_pickup_code` runs without a stored `request_id` response so the plaintext never lands in the database; retries just issue a new code (rate-limited).
@@ -57,7 +58,7 @@ Choices made where the PRD left room, in build order. Each one keeps the demo sc
 
 ## Not verified at build time (needs the owner's keys)
 
-- No Supabase, Stripe, Gemini, Groq or Google keys were supplied, so the functions were type-checked with Deno and the SQL tested in PGlite, but nothing has run against a live project yet. Manual capture in INR, Billing meters in the sandbox and the AI eval pass rate must be confirmed once keys are in place.
+- Verified live on 3 Dec 2026 (iOS simulator, Stripe sandbox): plan → reserve → Checkout → back in the app as `reserved`, with an INR manual-capture hold in `requires_capture`. That run found and fixed `new_booking_code()` calling `gen_random_bytes` without the `extensions` schema. Still to confirm: Billing meters in the sandbox and the AI eval pass rate (no Gemini/Groq keys yet).
 
 ## Design pass (marketplace style)
 

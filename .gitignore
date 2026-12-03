@@ -48,3 +48,6 @@ example
 !.env.example
 supabase/.temp/
 supabase/functions/.env
+
+# local build logs
+.build-logs/

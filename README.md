@@ -39,6 +39,8 @@ npm install
 cp .env.example .env    # fill in the values (never commit .env)
 ```
 
+> **Keep the project outside iCloud Drive.** Don't put it in `~/Documents` or `~/Desktop` when "Desktop & Documents" sync is on. iCloud adds file metadata that makes Xcode's code signing fail ("resource fork, Finder information, or similar detritus not allowed"), and it makes Metro and git very slow. Use a folder such as `~/Developer/Halt`.
+
 ### 1. Supabase
 
 1. Create a project. In **Authentication → Providers → Email**, turn **Confirm email off**.

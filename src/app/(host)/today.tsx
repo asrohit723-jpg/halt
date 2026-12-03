@@ -17,6 +17,14 @@ import { useNow } from '@/lib/useNow';
 
 type Tab = 'requests' | 'late' | 'arriving' | 'storing';
 
+/** What an empty tab says, so "Running late" doesn't talk about new requests. */
+const EMPTY = {
+  requests: { icon: 'calendar-clear-outline', text: 'host.nothing' },
+  late: { icon: 'time-outline', text: 'host.emptyLate' },
+  arriving: { icon: 'walk-outline', text: 'host.emptyArriving' },
+  storing: { icon: 'briefcase-outline', text: 'host.emptyStoring' },
+} as const;
+
 export default function Today() {
   const { t } = useTranslation();
   const spotQ = useHostSpot();
@@ -154,7 +162,7 @@ export default function Today() {
             <PillTabs items={tabs} value={current} onChange={setTab} />
             <View style={{ height: space.lg }} />
             {bookingsQ.isLoading ? <SkeletonList count={2} height={120} /> : null}
-            {!bookingsQ.isLoading && !list.length ? <EmptyState icon="calendar-clear-outline" text={t('host.nothing')} /> : null}
+            {!bookingsQ.isLoading && !list.length ? <EmptyState icon={EMPTY[current].icon} text={t(EMPTY[current].text)} /> : null}
           </>
         ) : null}
 

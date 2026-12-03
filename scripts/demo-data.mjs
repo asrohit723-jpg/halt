@@ -161,7 +161,10 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
       _inStorage: !released,
     });
     ev('bag_linked', dropAt + (3 + p) * 60_000, { position: p, tag, description: desc }, s.owner_id, bagId);
-    if (released) ev('bag_released', collectBy - (bags - p) * 60_000, { position: p, tag, amount: perBag }, s.owner_id, bagId);
+    if (released) {
+      const ai = { same_bag: 'yes', visible_change: 'none', note: 'Same bag, no visible change' };
+      ev('bag_released', collectBy - (bags - p) * 60_000, { position: p, tag, amount: perBag, ai }, s.owner_id, bagId);
+    }
   }
   ev('checkin_complete', dropAt + 6 * 60_000, { bags }, s.owner_id);
   if (!released) return id;
@@ -176,6 +179,7 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     status: age > 7 * DAY ? 'paid' : age > DAY ? 'available' : 'on_hold', available_at: iso(collectBy + DAY), created_at: iso(collectBy),
   });
   if (review) {
+    ev('reviewed', collectBy + 40 * 60_000, { stars: review.stars }, traveller); // hides "Rate your stay", like submit_review
     rows.reviews.push({
       booking_id: id, spot_id: s.id, author_id: traveller, stars: review.stars, tags: review.tags, comment: review.comment,
       language: review.language, stay_minutes: hours * 60, created_at: iso(collectBy + 40 * 60_000),

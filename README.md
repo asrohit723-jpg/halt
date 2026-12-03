@@ -101,6 +101,8 @@ Until the Supabase keys are in `.env`, the sign-in screen offers **Preview as a 
 
 Demo builds (`EXPO_PUBLIC_DEMO_MODE=true`) show **Demo traveller (Anna)** and **Demo host (Marina Café)** on the sign-in screen. Anna's profile is German with a EUR display currency. Print tags with `npm run tags` and open `scripts/print-tags.html`.
 
+**Demo data:** run `npm run demo:reset` on demo morning and after every rehearsal, **before** opening the app. It clears Anna's rehearsal bookings and credits and rebuilds the stage: Anna has three reviewed past trips (London, Chennai Central, Sea View Hotel); Marina Café has payouts for every past stay, a few stays this month, one guest storing 2 bags and one arriving later today, and no open requests, so Anna's live booking is the one the host accepts. Times are relative to when you run it.
+
 1. Anna types: *"2 Taschen, Inlandsflug ab Flughafen Chennai um 21 Uhr, erst Kapaleeshwarar-Tempel, dann Marina Beach"*.
 2. The chips fill in; **Collect bags by** shows the breakdown. Results pick "near last stop" with Marina Café first.
 3. **See all nearby** → the beach shop that closes at 7 PM shows the warning.
@@ -128,7 +130,7 @@ AI is the product, not a feature. Three deep jobs and one light one, each with a
 
 Safety rules stay in code: the AI chooses among candidates that already passed the hard filters (hours, slots, closures), reason lines are built in code from validated reason codes, explanation sentences containing numbers not in the inputs are replaced, and the AI can never set a price, trigger a payment, a release or a database write. Inputs are length-capped, stripped of links and wrapped as data. No names, phone numbers or emails are sent to AI providers; only bag photos are sent. Every AI call is logged to `ai_runs` with latency and outcome.
 
-**Eval:** `evals/plan_cases.json` has 10 sentences in English, German, French, Hindi and Tamil. `npm run eval` runs them against the deployed `plan` function. **Pass rate: not measured yet** — it needs the Gemini key and a deployed project. The code-only fallback parser is unit-tested on the same set (`tests/parse.test.ts`): it parses both demo sentences fully and gets time, bags and transport right on at least 7 of 10.
+**Eval:** `evals/plan_cases.json` has 10 sentences in English, German, French, Hindi and Tamil. `npm run eval` runs them against the deployed `plan` function. **Pass rate: 10/10** on the deployed project (4 Dec 2026, Gemini with Groq hedging; 4/10 with the code-only fallback). On Groq's free tier run it as `EVAL_GAP_MS=20000 npm run eval`. The code-only fallback parser is unit-tested on the same set (`tests/parse.test.ts`): it parses both demo sentences fully and gets time, bags and transport right on at least 7 of 10.
 
 > Free-tier AI providers may use inputs to improve their models. Halt therefore sends no personal data — only the traveller's sentence (not stored), anonymised candidate numbers, and bag photos framed to the bag.
 

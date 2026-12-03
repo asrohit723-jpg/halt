@@ -32,10 +32,17 @@ export const ParsedSchema = z.object({
   relative_minutes: z.number().int().min(0).max(4320).nullable().optional().catch(null),
   transport: z.enum(['domestic_flight', 'international_flight', 'train', 'bus', 'other']).nullable(),
   bags: z.number().int().min(1).max(20).nullable(),
-  stops: z
-    .array(z.object({ name: z.string().max(120), time_local: z.string().regex(/^\d{1,2}:\d{2}$/).nullable().optional().catch(null) }))
-    .max(6)
-    .default([]),
+  // Models sometimes write a stop as a plain string or call the field "place": normalise before checking.
+  stops: z.preprocess(
+    (v) =>
+      Array.isArray(v)
+        ? v.map((x) => (typeof x === 'string' ? { name: x } : x && typeof x === 'object' && !('name' in x) ? { ...x, name: x.place ?? x.location ?? x.stop } : x))
+        : v,
+    z
+      .array(z.object({ name: z.string().max(120), time_local: z.string().regex(/^\d{1,2}:\d{2}$/).nullable().optional().catch(null) }))
+      .max(6)
+      .default([]),
+  ),
   language: z.string().max(5).nullable().default(null),
   missing: z.array(z.string()).max(5).default([]),
   question: z.string().max(160).nullable().optional().catch(null),
@@ -76,7 +83,8 @@ Rules:
 - stops: every other place they mention, in order, as common English names, with time_local if stated. They visit these before departing, even if the sentence names them after the departure.
 - language: ISO code of the sentence language (en, de, hi, ta, fr, ...).
 - missing: list "departure_place" and/or "departure_time" when they cannot be found. Then write one short, friendly question in the sentence language asking only for what is missing.
-Output only JSON.`;
+Output only JSON with exactly these keys, for example:
+{"departure_place":"Chennai Airport","departure_time_local":"21:00","departure_day":"today","relative_minutes":null,"transport":"domestic_flight","bags":2,"stops":[{"name":"Marina Beach","time_local":null}],"language":"en","missing":[],"question":null}`;
 
 export async function understand(db: SupabaseClient, sentence: string, nowLocal: string) {
   const user = `Current local date and time for the traveller: ${nowLocal}.\n${asData('sentence', sentence)}`;

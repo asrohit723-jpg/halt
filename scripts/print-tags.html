@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Halt tags 1-20</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; }
+  .sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+  .tag { border: 1px dashed #888; border-radius: 4mm; padding: 4mm; height: 50mm; display: flex; flex-direction: column;
+         align-items: center; justify-content: center; gap: 2mm; break-inside: avoid; }
+  .brand { font-size: 10pt; font-weight: 700; color: #2F49D1; letter-spacing: 1px; }
+  .code { font-size: 15pt; font-weight: 800; letter-spacing: 1px; font-family: ui-monospace, Menlo, monospace; }
+  .qr img, .qr canvas { width: 26mm !important; height: 26mm !important; }
+</style></head>
+<body><div class="sheet">
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-QBRNA5"></div><div class="code">HT-QBRNA5</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-Q66SJQ"></div><div class="code">HT-Q66SJQ</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-9PDPKV"></div><div class="code">HT-9PDPKV</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-GUEGY8"></div><div class="code">HT-GUEGY8</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-GDVWJV"></div><div class="code">HT-GDVWJV</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-UK7TM7"></div><div class="code">HT-UK7TM7</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-RZK3WA"></div><div class="code">HT-RZK3WA</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-36DF7Q"></div><div class="code">HT-36DF7Q</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-EFHZ4F"></div><div class="code">HT-EFHZ4F</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-V75977"></div><div class="code">HT-V75977</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-YU6UDM"></div><div class="code">HT-YU6UDM</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-EUE4ZY"></div><div class="code">HT-EUE4ZY</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-QPQFSQ"></div><div class="code">HT-QPQFSQ</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-HQA3QH"></div><div class="code">HT-HQA3QH</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-PUDF6V"></div><div class="code">HT-PUDF6V</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-SZD4A2"></div><div class="code">HT-SZD4A2</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-G8ZPPH"></div><div class="code">HT-G8ZPPH</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-GGT4FP"></div><div class="code">HT-GGT4FP</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-9S68EM"></div><div class="code">HT-9S68EM</div></div>
+  <div class="tag"><div class="brand">HALT</div><div class="qr" data-code="HT-WFHAWK"></div><div class="code">HT-WFHAWK</div></div>
+</div>
+<script>
+  document.querySelectorAll('.qr').forEach(function (el) {
+    new QRCode(el, { text: el.dataset.code, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+  });
+</script>
+</body></html>

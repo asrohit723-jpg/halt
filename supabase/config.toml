@@ -1,0 +1,19 @@
+# Supabase CLI config. Only the settings Halt relies on are listed.
+project_id = "halt"
+
+[auth]
+site_url = "http://localhost:8081"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+# Off so a judge can sign up in ten seconds.
+enable_confirmations = false
+
+# Stripe calls the webhook without a Supabase JWT; it verifies the Stripe signature instead.
+[functions.stripe_webhook]
+verify_jwt = false
+
+# Called by pg_cron with a shared secret header.
+[functions.scheduler]
+verify_jwt = false

@@ -66,7 +66,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "eval": "node scripts/run-eval.mjs",
-    "policies": "node scripts/build-policies.mjs"
+    "policies": "node scripts/build-policies.mjs",
+    "seed": "node scripts/seed.mjs",
+    "tags": "node scripts/build-tag-sheet.mjs"
   },
   "private": true
 }

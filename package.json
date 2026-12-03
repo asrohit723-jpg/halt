@@ -72,5 +72,8 @@
     "tags": "node scripts/build-tag-sheet.mjs",
     "check:functions": "sh scripts/check-functions.sh"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  }
 }

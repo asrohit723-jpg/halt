@@ -32,12 +32,14 @@ evals/              10 planner sentences in en/de/fr/hi/ta
 
 ## Setup
 
-You need: Node 20+, a free Supabase project, a Stripe **sandbox**, a Google AI Studio key (Gemini), a Groq key, optionally Google Maps keys, and a free Expo account.
+You need: Node 22.13+ (`nvm use` reads `.nvmrc`), a free Supabase project, a Stripe **sandbox**, a Google AI Studio key (Gemini), a Groq key, optionally Google Maps keys, and a free Expo account.
 
 ```bash
 npm install
 cp .env.example .env    # fill in the values (never commit .env)
 ```
+
+> **Terminal encoding for CocoaPods.** `npm run ios` runs `pod install`, which crashes unless the terminal uses UTF-8. Add `export LANG=en_US.UTF-8` to `~/.zprofile` if it isn't there.
 
 > **Keep the project outside iCloud Drive.** Don't put it in `~/Documents` or `~/Desktop` when "Desktop & Documents" sync is on. iCloud adds file metadata that makes Xcode's code signing fail ("resource fork, Finder information, or similar detritus not allowed"), and it makes Metro and git very slow. Use a folder such as `~/Developer/Halt`.
 

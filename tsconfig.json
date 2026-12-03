@@ -4,11 +4,23 @@
     "strict": true,
     "allowImportingTsExtensions": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@/assets/*": ["./assets/*"],
-      "@shared/*": ["./supabase/functions/_shared/logic/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@/assets/*": [
+        "./assets/*"
+      ],
+      "@shared/*": [
+        "./supabase/functions/_shared/logic/*"
+      ]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "supabase/functions/_shared/logic/*.ts", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "supabase/functions/_shared/logic/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

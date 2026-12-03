@@ -1,6 +1,6 @@
 // My spot: hours, "Closed today", capacity, offer, photos. Closing or shortening hours while bags are
 // inside or bookings are arriving asks for a handover time or to move the arriving bookings.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,7 @@ import { takePhoto } from '@/lib/photo';
 import { useHostSpot } from '@/lib/queries';
 import { localDateString } from '@shared/ranking.ts';
 import { radius, space } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 
 export default function MySpot() {
   const { t } = useTranslation();
@@ -33,13 +34,16 @@ export default function MySpot() {
   const [conflict, setConflict] = useState<{ patch: Record<string, unknown>; bags: number; bookings: number } | null>(null);
   const [handoverOpen, setHandoverOpen] = useState(false);
   const rid = useRef(newRequestId());
+  const now = useNow();
 
-  useEffect(() => {
-    if (!spot) return;
+  // Load the form from the spot when it first arrives (or the host switches spots).
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  if (spot && loadedId !== spot.id) {
+    setLoadedId(spot.id);
     setHours({ is24h: spot.is_24h, hours: (spot.spot_hours ?? []).map((h: any) => ({ weekday: h.weekday, opens: h.opens.slice(0, 5), closes: h.closes.slice(0, 5) })) });
     setCapacity(spot.capacity);
     setOffer(spot.offer_text ?? '');
-  }, [spot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   async function save(patch: Record<string, unknown>) {
     setBusy(true);
@@ -71,7 +75,7 @@ export default function MySpot() {
       </Screen>
     );
   }
-  const today = localDateString(Date.now(), spot.timezone);
+  const today = localDateString(now, spot.timezone);
   const closedToday = spot.closed_today_date === today;
   const urls = q.data?.urls ?? {};
 
@@ -142,12 +146,12 @@ export default function MySpot() {
 
       <TimePicker
         visible={handoverOpen}
-        value={new Date(Date.now() + 2 * 3_600_000)}
+        value={new Date(now + 2 * 3_600_000)}
         min={new Date()}
         onClose={() => setHandoverOpen(false)}
         onPick={(d) => conflict && save({ ...conflict.patch, handover_until: d.toISOString() })}
       />
-      <Small style={{ marginTop: space.md }}>{time(Date.now(), spot.timezone)} · {spot.timezone}</Small>
+      <Small style={{ marginTop: space.md }}>{time(now, spot.timezone)} · {spot.timezone}</Small>
     </Screen>
   );
 }

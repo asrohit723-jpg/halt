@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -75,7 +75,12 @@ export function BagCamera({
   const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
-  useEffect(() => setMsg(null), [skipTags.length]);
+  // Clear the last message once another bag has been captured.
+  const [seenSkips, setSeenSkips] = useState(skipTags.length);
+  if (seenSkips !== skipTags.length) {
+    setSeenSkips(skipTags.length);
+    setMsg(null);
+  }
 
   async function shoot(tag: string | null) {
     if (capturing.current || busy) return;

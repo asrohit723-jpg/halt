@@ -1,8 +1,7 @@
 // move_booking: moves a booking (and its hold) to another spot. No second payment.
 import { handler, HttpError, z } from '../_shared/http.ts';
-import { bookingForTraveller } from '../_shared/booking.ts';
+import { bookingForTraveller, getMarket } from '../_shared/booking.ts';
 import { computeCollectBy, type Transport } from '../_shared/logic/collectBy.ts';
-import { getMarket } from '../_shared/booking.ts';
 import { travelMinutes } from '../_shared/maps.ts';
 
 Deno.serve(

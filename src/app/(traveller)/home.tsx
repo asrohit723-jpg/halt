@@ -13,6 +13,7 @@ import { useProfile } from '@/lib/auth';
 import { useCredits, useMyBookings } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 
 const ACTIVE = ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay', 'payment_failed', 'rejected'];
 
@@ -25,8 +26,9 @@ export default function Home() {
   const bookings = useMyBookings();
   const credits = useCredits();
   const profile = useProfile();
+  const now = useNow();
   const active = (bookings.data ?? []).find(
-    (b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || Date.now() - Date.parse(b.drop_at) < 6 * 3_600_000),
+    (b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000),
   );
   const balance = (credits.data ?? []).filter((c) => c.amount > 0);
   const examples = [t('home.example1'), t('home.example2'), t('home.example3')];

@@ -7,4 +7,9 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // Edge Functions run on Deno, which resolves npm: specifiers itself.
+    files: ['supabase/functions/**'],
+    rules: { 'import/no-unresolved': ['error', { ignore: ['^npm:'] }] },
+  },
 ]);

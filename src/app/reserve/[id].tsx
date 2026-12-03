@@ -14,6 +14,7 @@ import type { PlanResult, SpotCardData } from '@/lib/planner';
 import { isPreview } from '@/lib/preview';
 import { useApp } from '@/lib/store';
 import { colors, space, type } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 import { taxPortion } from '@shared/pricing.ts';
 
 export default function Reserve() {
@@ -26,6 +27,7 @@ export default function Reserve() {
   const requestId = useRef(newRequestId()); // same id for retries and double taps => one booking
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const now = useNow();
 
   const header = (
     <Row style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm }}>
@@ -38,7 +40,7 @@ export default function Reserve() {
   const tz = card.timezone;
   const cur = plan.market.currency;
   const bags = plan.parsed.bags;
-  const dropAt = Math.max(Date.now(), Date.parse(plan.parsed.drop_at));
+  const dropAt = Math.max(now, Date.parse(plan.parsed.drop_at));
   const stayMin = Math.max(60, Math.ceil((card.collect_by - dropAt) / 3_600_000) * 60);
 
   async function pay() {

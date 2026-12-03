@@ -11,7 +11,7 @@ import { Banner, Body, Button, Card, ErrorState, Field, H2, LinkText, Row, Scree
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { money } from '@/lib/format';
-import { colors, radius, space } from '@/lib/theme';
+import { colors, radius } from '@/lib/theme';
 
 interface Bag {
   id: string;

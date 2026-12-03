@@ -27,12 +27,15 @@ export default function PlaceSearch({
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  // Clear the search when the sheet closes.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
     if (!visible) {
       setQ('');
       setHits([]);
     }
-  }, [visible]);
+  }
   useEffect(() => {
     const id = setTimeout(async () => {
       if (q.trim().length < 2) return setHits([]);

@@ -14,6 +14,7 @@ import { isPreview, PREVIEW_REVIEWS } from '@/lib/preview';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 
 const WARN_MIN = 90; // see DECISIONS.md: warn when a spot closes less than 90 min after collect-by
 const MIN_SLACK = 30;
@@ -24,6 +25,7 @@ export default function SpotDetail() {
   const { draft, setDraft } = useApp();
   const plan = draft.plan as PlanResult | null;
   const profile = useProfile();
+  const now = useNow();
   const card: SpotCardData | undefined = plan
     ? [...plan.results.near_departure, ...plan.results.near_last_stop, ...plan.all].find((c) => c.id === id)
     : undefined;
@@ -61,7 +63,7 @@ export default function SpotDetail() {
 
   const footer = tooEarly ? (
     <View style={{ gap: space.sm }}>
-      {earlier && earlier > Date.now() + 30 * 60_000 ? <Button title={t('spot.collectInstead', { time: time(earlier, tz) })} onPress={() => reserve(earlier)} /> : null}
+      {earlier && earlier > now + 30 * 60_000 ? <Button title={t('spot.collectInstead', { time: time(earlier, tz) })} onPress={() => reserve(earlier)} /> : null}
       <Button title={t('spot.chooseAnother')} variant="secondary" onPress={() => router.back()} />
     </View>
   ) : (

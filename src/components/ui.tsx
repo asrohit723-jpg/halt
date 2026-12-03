@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   Switch,
   ActivityIndicator,
@@ -446,7 +446,7 @@ export function Feature({ icon, title, subtitle }: { icon: IconName; title: stri
 // ------------------------------------------------------------------ loading, empty, error
 
 export function Skeleton({ height = 96, style }: { height?: number; style?: StyleProp<ViewStyle> }) {
-  const o = useRef(new Animated.Value(0.5)).current;
+  const [o] = useState(() => new Animated.Value(0.5));
   useEffect(() => {
     const a = Animated.loop(
       Animated.sequence([

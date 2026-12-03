@@ -25,7 +25,7 @@ export default function Results() {
   const display = profile.data?.display_currency ?? useApp.getState().displayCurrency;
 
   const mode = draft.mode ?? plan?.mode ?? 'near_departure';
-  const cards: SpotCardData[] = plan ? plan.results[mode] : [];
+  const cards = useMemo<SpotCardData[]>(() => (plan ? plan.results[mode] : []), [plan, mode]);
   const ctx = { departure: plan?.parsed.departure.name ?? '', lastStop: plan?.last_stop?.name ?? null };
 
   const points = useMemo<MapPoint[]>(() => {

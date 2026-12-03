@@ -1,8 +1,7 @@
 // Scan tab: opens the camera immediately. One scan decides check-in or release.
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { QrScanner } from '@/components/HostCamera';

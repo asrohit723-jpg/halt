@@ -6,7 +6,6 @@ import { getMarket, spotsForFilter, type Market } from './booking.ts';
 import { geocode, marketFor, travelMinutes, type Place } from './maps.ts';
 import { computeCollectBy, rollForwardIfPast, TRANSPORTS, type Transport } from './logic/collectBy.ts';
 import { parseInCode } from './logic/parseText.ts';
-export { parseInCode };
 import { bbox, type LatLng } from './logic/geo.ts';
 import { localParts, zonedToUtc } from './logic/hours.ts';
 import { estimate, holdAmount } from './logic/pricing.ts';
@@ -21,6 +20,8 @@ import {
   type Candidate,
   type PlanMode,
 } from './logic/ranking.ts';
+
+export { parseInCode };
 
 // ------------------------------------------------------------------ step 1: understand
 export const ParsedSchema = z.object({

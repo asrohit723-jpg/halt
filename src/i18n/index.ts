@@ -25,6 +25,7 @@ export function deviceRegion(): string | null {
   return getLocales()[0]?.regionCode ?? null;
 }
 
+// eslint-disable-next-line import/no-named-as-default-member -- the default export is the i18next instance; .use() on it is the documented setup
 i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, de: { translation: de }, hi: { translation: hi }, ta: { translation: ta } },
   lng: deviceLanguage(),

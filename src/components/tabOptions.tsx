@@ -16,5 +16,7 @@ export const tabScreenOptions = {
 
 /** Outline icon, filled when focused. */
 export function tabIcon(name: keyof typeof Ionicons.glyphMap, filled?: keyof typeof Ionicons.glyphMap) {
-  return ({ color, focused }: { color: unknown; focused: boolean }) => <Ionicons name={focused && filled ? filled : name} color={color as string} size={24} />;
+  return function TabIcon({ color, focused }: { color: unknown; focused: boolean }) {
+    return <Ionicons name={focused && filled ? filled : name} color={color as string} size={24} />;
+  };
 }

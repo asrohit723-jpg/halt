@@ -34,6 +34,7 @@ import { useBooking, useBookingExtras, useMarkets } from '@/lib/queries';
 import { getPickupCode, savePickupCode } from '@/lib/secure';
 import { DEMO_MODE } from '@/lib/supabase';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 import { fallbackTravelMin } from '@shared/geo.ts';
 import { priceForBag, taxPortion } from '@shared/pricing.ts';
 
@@ -57,7 +58,7 @@ export default function BookingScreen() {
   const [extendOpen, setExtendOpen] = useState(false);
   const [collectorOpen, setCollectorOpen] = useState(false);
   const [collector, setCollector] = useState('');
-  const [now, setNow] = useState(Date.now());
+  const now = useNow();
   const rid = useRef<Record<string, string>>({});
   const reqId = (k: string) => (rid.current[k] ??= newRequestId());
   const tz = b?.spots.timezone;
@@ -72,12 +73,6 @@ export default function BookingScreen() {
       clearTimeout(stop);
     };
   }, [from, b?.status]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Running price ticks every 30 s.
-  useEffect(() => {
-    const h = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(h);
-  }, []);
 
   // After check-in: fetch the pickup code once and keep it in secure storage; schedule reminders.
   useEffect(() => {

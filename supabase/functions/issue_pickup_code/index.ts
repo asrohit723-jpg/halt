@@ -1,9 +1,8 @@
 // issue_pickup_code: creates the 6-digit pickup code after check-in and returns it once to the booker.
 // Only a peppered hash is stored. Not request_id-logged on purpose, so the plaintext is never stored.
 // "New code" is limited to 3 per hour; after that the booking is flagged and only the ID-check fallback works.
-import { handler, HttpError, z } from '../_shared/http.ts';
+import { env, handler, HttpError, z } from '../_shared/http.ts';
 import { addEvent, bookingForTraveller } from '../_shared/booking.ts';
-import { env } from '../_shared/http.ts';
 import { generatePickupCode, hashPickupCode } from '../_shared/logic/codes.ts';
 
 Deno.serve(

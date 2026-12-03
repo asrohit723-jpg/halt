@@ -24,7 +24,12 @@ function roll(d: Date, min?: Date) {
 export default function TimePicker({ visible, value, min, onPick, onClose }: TimePickerProps) {
   const { t } = useTranslation();
   const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value, visible]);
+  // Reset the draft to `value` whenever the picker opens or the value changes (React's "adjust state on prop change").
+  const [seen, setSeen] = useState({ at: value.getTime(), visible });
+  if (seen.at !== value.getTime() || seen.visible !== visible) {
+    setSeen({ at: value.getTime(), visible });
+    setV(value);
+  }
 
   useEffect(() => {
     if (Platform.OS === 'android' && visible) {

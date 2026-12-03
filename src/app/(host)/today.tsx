@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { time } from '@/lib/format';
 import { useHostBookings, useHostSpot, type Booking } from '@/lib/queries';
 import { localDateString } from '@shared/ranking.ts';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
+import { useNow } from '@/lib/useNow';
 
 type Tab = 'requests' | 'late' | 'arriving' | 'storing';
 
@@ -26,7 +27,8 @@ export default function Today() {
   const [err, setErr] = useState<string | null>(null);
   const rids = useRef<Record<string, string>>({});
   const tz = spot?.timezone;
-  const today = spot ? localDateString(Date.now(), spot.timezone) : '';
+  const now = useNow();
+  const today = spot ? localDateString(now, spot.timezone) : '';
   const [outside, setOutside] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
 
@@ -61,11 +63,8 @@ export default function Today() {
     { key: 'arriving', label: t('host.arrivals'), count: arriving.length },
     { key: 'storing', label: t('host.storing'), count: inside.length },
   ];
-  // Open on the first tab that needs attention.
-  useEffect(() => {
-    if (tab || bookingsQ.isLoading) return;
-    setTab((tabs.find((x) => x.count > 0)?.key ?? 'requests') as Tab);
-  }, [bookingsQ.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Open on the first tab that needs attention, once bookings have loaded.
+  if (!tab && !bookingsQ.isLoading) setTab((tabs.find((x) => x.count > 0)?.key ?? 'requests') as Tab);
   const current = tab ?? 'requests';
   const list = { requests, late, arriving, storing: inside }[current];
 

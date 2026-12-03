@@ -1,12 +1,12 @@
 // Hours chips ("24/7", "9 AM–9 PM", "10 AM–10 PM", "Custom") with a per-day editor.
 // A closing time earlier than the opening time means "closes after midnight".
 import { useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { colors, space } from '@/lib/theme';
 import TimePicker from './TimePicker';
-import { Body, Chip, Row, Small } from './ui';
+import { Body, Chip, Row, Small, Toggle } from './ui';
 
 export interface HoursValue {
   is24h: boolean;
@@ -78,7 +78,7 @@ export default function HoursEditor({ value, onChange }: { value: HoursValue; on
                 ) : (
                   <Small style={{ flex: 1 }}>{t('host.closedToday')}</Small>
                 )}
-                <Switch value={!!h} onValueChange={(on) => setDay(d, on ? {} : null)} />
+                <Toggle value={!!h} onValueChange={(on) => setDay(d, on ? {} : null)} />
               </Row>
             );
           })

@@ -1,17 +1,20 @@
-import { useRef, useState } from 'react';
-import { RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Body, Button, Card, EmptyState, ErrorState, H2, Row, SkeletonList, Small, StatusChip, Stepper, Title } from '@/components/ui';
+import PreviewBanner from '@/components/PreviewBanner';
+import { Toggle, Avatar, Banner, Button, EmptyState, ErrorState, Hero, PillTabs, Row, SkeletonList, Small, StatusChip, Stepper } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { time } from '@/lib/format';
 import { useHostBookings, useHostSpot, type Booking } from '@/lib/queries';
 import { localDateString } from '@shared/ranking.ts';
-import { colors, space } from '@/lib/theme';
+import { colors, radius, shadow, space, type } from '@/lib/theme';
+
+type Tab = 'requests' | 'late' | 'arriving' | 'storing';
 
 export default function Today() {
   const { t } = useTranslation();
@@ -25,6 +28,7 @@ export default function Today() {
   const tz = spot?.timezone;
   const today = spot ? localDateString(Date.now(), spot.timezone) : '';
   const [outside, setOutside] = useState<number | null>(null);
+  const [tab, setTab] = useState<Tab | null>(null);
 
   async function act(name: string, body: Record<string, unknown>) {
     const k = `${name}:${JSON.stringify(body)}`;
@@ -45,115 +49,152 @@ export default function Today() {
   const all = bookingsQ.data ?? [];
   const requests = all.filter((b) => b.status === 'reserved' && b.host_response === 'none');
   const late = all.filter((b) => b.late_eta && !b.host_wait_reply);
-  const arriving = all.filter((b) => ['reserved', 'confirmed'].includes(b.status) && !requests.includes(b));
-  const inside = all.filter((b) => ['checked_in', 'partially_released', 'overstay'].includes(b.status));
+  const arriving = all.filter((b) => ['reserved', 'confirmed'].includes(b.status) && !requests.includes(b) && !late.includes(b));
+  const inside = [...all.filter((b) => ['checked_in', 'partially_released', 'overstay'].includes(b.status))].sort((a, b) => Date.parse(a.collect_by) - Date.parse(b.collect_by));
   const bagsHeld = inside.reduce((a, b) => a + b.bags.filter((g) => !g.released_at).length, 0);
-  const pickups = [...inside].sort((a, b) => Date.parse(a.collect_by) - Date.parse(b.collect_by));
   const full = spot?.full_today_date === today;
   const heldOutside = outside ?? (spot?.held_outside_date === today ? spot.held_outside_halt : 0);
 
-  const line = (b: Booking) => `${b.traveller_first_name ?? ''} · ${t('common.bags', { count: b.bag_count })} · ${time(b.drop_at, tz)}–${time(b.collect_by, tz)}`;
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: 'requests', label: t('host.requests'), count: requests.length },
+    { key: 'late', label: t('host.late'), count: late.length },
+    { key: 'arriving', label: t('host.arrivals'), count: arriving.length },
+    { key: 'storing', label: t('host.storing'), count: inside.length },
+  ];
+  // Open on the first tab that needs attention.
+  useEffect(() => {
+    if (tab || bookingsQ.isLoading) return;
+    setTab((tabs.find((x) => x.count > 0)?.key ?? 'requests') as Tab);
+  }, [bookingsQ.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = tab ?? 'requests';
+  const list = { requests, late, arriving, storing: inside }[current];
+
+  function GuestCard({ b, children }: { b: Booking; children?: React.ReactNode }) {
+    const bagsLeft = b.bags.length ? b.bags.filter((g) => !g.released_at).length : b.bag_count;
+    return (
+      <View style={[{ borderRadius: radius.lg, backgroundColor: colors.bg, padding: space.xl, marginBottom: space.lg, gap: space.md }, shadow]}>
+        <Row style={{ gap: space.md }}>
+          <Avatar name={b.traveller_first_name} size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={type.h3}>{b.traveller_first_name ?? t('spot.traveller')}</Text>
+            <Small>
+              {t('common.bags', { count: bagsLeft })} · {time(b.drop_at, tz)} – {time(b.collect_by, tz)}
+            </Small>
+          </View>
+          <StatusChip status={b.status} flagged={b.flagged} />
+        </Row>
+        {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
+        {b.handover_until ? <Small>{t('host.stayOpen', { time: time(b.handover_until, tz) })}</Small> : null}
+        {children}
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ padding: space.lg, width: '100%', maxWidth: 640, alignSelf: 'center' }}
+        contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={bookingsQ.isRefetching} onRefresh={() => { bookingsQ.refetch(); spotQ.refetch(); }} />}>
-        <Title>{spot?.name ?? t('tabs.today')}</Title>
+        <PreviewBanner />
+        <Hero style={{ marginBottom: 4 }}>{t('host.welcome')}</Hero>
+        {spot ? <Text style={[type.body, { color: colors.muted, marginBottom: space.xl }]}>{spot.name}</Text> : null}
         {spotQ.isLoading ? <SkeletonList /> : null}
         {spotQ.error ? <ErrorState error={spotQ.error} onRetry={() => spotQ.refetch()} /> : null}
         {!spotQ.isLoading && !spot ? (
-          <EmptyState text={t('host.onboardTitle')} action={<Button title={t('host.onboardTitle')} onPress={() => router.push('/host/onboarding')} />} />
+          <EmptyState icon="storefront-outline" title={t('host.onboardTitle')} text={t('host.onboardPitch')} action={<Button title={t('host.onboardTitle')} onPress={() => router.push('/host/onboarding')} />} />
         ) : null}
         {spot?.status === 'pending' ? <Banner tone="warning" text={t('host.pending')} /> : null}
         {err ? <Banner tone="danger" text={err} /> : null}
 
         {spot ? (
-          <Card>
+          <Row style={{ gap: space.md, marginBottom: space.xl, alignItems: 'stretch' }}>
+            {[
+              [t('host.held'), String(bagsHeld)],
+              [t('host.requests'), String(requests.length)],
+              [t('host.free'), String(Math.max(0, spot.capacity - bagsHeld - heldOutside))],
+            ].map(([k, v]) => (
+              <View key={k} style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.lg }}>
+                <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{v}</Text>
+                <Small>{k}</Small>
+              </View>
+            ))}
+          </Row>
+        ) : null}
+
+        {spot ? (
+          <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.xl, gap: space.lg, marginBottom: space.xl }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
-                <Body style={{ fontWeight: '700' }}>{t('host.full')}</Body>
+                <Text style={type.h3}>{t('host.full')}</Text>
                 <Small>{t('host.fullHint')}</Small>
               </View>
-              <Switch value={full} onValueChange={(v) => act('set_capacity_today', { spot_id: spot.id, full: v })} accessibilityLabel={t('host.full')} />
-            </Row>
-            <Row style={{ justifyContent: 'space-between', marginTop: space.sm }}>
-              <Body style={{ flex: 1 }}>{t('host.outside')}</Body>
-              <Stepper
-                value={heldOutside}
-                min={0}
-                max={spot.capacity}
-                onChange={(v) => {
-                  setOutside(v);
-                  act('set_capacity_today', { spot_id: spot.id, held_outside: v });
-                }}
+              <Toggle
+                value={full}
+                onValueChange={(v) => act('set_capacity_today', { spot_id: spot.id, full: v })}
+                label={t('host.full')}
               />
             </Row>
-          </Card>
+            <View style={{ height: 1, backgroundColor: colors.border }} />
+            <Stepper
+              label={t('host.outside')}
+              sub={t('host.outsideSub')}
+              value={heldOutside}
+              min={0}
+              max={spot.capacity}
+              onChange={(v) => {
+                setOutside(v);
+                act('set_capacity_today', { spot_id: spot.id, held_outside: v });
+              }}
+            />
+          </View>
         ) : null}
 
-        {bookingsQ.isLoading && spot ? <SkeletonList count={2} /> : null}
-        {spot && !bookingsQ.isLoading && !all.length ? <EmptyState text={t('host.nothing')} /> : null}
-
-        {requests.length ? <H2>{t('host.requests')}</H2> : null}
-        {requests.map((b) => (
-          <Card key={b.id} style={{ borderColor: colors.accent, borderWidth: 2 }}>
-            <Body style={{ fontWeight: '700' }}>{line(b)}</Body>
-            {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
-            <Row>
-              <Button title={t('host.accept')} style={{ flex: 1 }} loading={busy === `host_respond:${JSON.stringify({ booking_id: b.id, action: 'accept' })}`} onPress={() => act('host_respond', { booking_id: b.id, action: 'accept' })} />
-              <Button
-                title={t('host.reject')}
-                variant="danger"
-                style={{ flex: 1 }}
-                onPress={async () => (await confirmAsync(t('host.rejectConfirm'))) && act('host_respond', { booking_id: b.id, action: 'reject' })}
-              />
-            </Row>
-          </Card>
-        ))}
-
-        {late.length ? <H2>{t('host.late')}</H2> : null}
-        {late.map((b) => {
-          const until = new Date(Date.parse(b.late_eta!) + 15 * 60_000);
-          return (
-            <Card key={b.id}>
-              <Body style={{ fontWeight: '700' }}>
-                {b.traveller_first_name} · {t('host.eta', { time: time(b.late_eta, tz) })}
-              </Body>
-              <Button title={t('host.wait', { time: time(until, tz) })} onPress={() => act('host_wait_reply', { booking_id: b.id, reply: 'wait', until: until.toISOString() })} />
-              <Button title={t('host.cantWait')} variant="secondary" onPress={() => act('host_wait_reply', { booking_id: b.id, reply: 'cant_wait' })} />
-            </Card>
-          );
-        })}
-
-        {arriving.length ? <H2>{t('host.arrivals')}</H2> : null}
-        {arriving.map((b) => (
-          <Card key={b.id}>
-            <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <Body style={{ fontWeight: '600', flex: 1 }}>{line(b)}</Body>
-              <StatusChip status={b.status} />
-            </Row>
-          </Card>
-        ))}
-
-        {inside.length ? (
-          <H2>
-            {t('host.held')}: {bagsHeld}
-          </H2>
+        {spot ? (
+          <>
+            <Text style={[type.h2, { marginBottom: space.sm }]}>{t('host.reservations')}</Text>
+            <PillTabs items={tabs} value={current} onChange={setTab} />
+            <View style={{ height: space.lg }} />
+            {bookingsQ.isLoading ? <SkeletonList count={2} height={120} /> : null}
+            {!bookingsQ.isLoading && !list.length ? <EmptyState icon="calendar-clear-outline" text={t('host.nothing')} /> : null}
+          </>
         ) : null}
-        {pickups.length ? <Small>{t('host.pickups')}</Small> : null}
-        {pickups.map((b) => (
-          <Card key={b.id}>
-            <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <Body style={{ fontWeight: '600', flex: 1 }}>
-                {b.traveller_first_name} · {b.bags.filter((g) => !g.released_at).length} 🧳 · {time(b.collect_by, tz)}
-              </Body>
-              <StatusChip status={b.status} flagged={b.flagged} />
-            </Row>
-            {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
-            {b.handover_until ? <Small>{t('host.stayOpen', { time: time(b.handover_until, tz) })}</Small> : null}
-          </Card>
-        ))}
+
+        {current === 'requests'
+          ? requests.map((b) => (
+              <GuestCard key={b.id} b={b}>
+                <Row>
+                  <Button
+                    title={t('host.reject')}
+                    variant="secondary"
+                    style={{ flex: 1 }}
+                    onPress={async () => (await confirmAsync(t('host.rejectConfirm'))) && act('host_respond', { booking_id: b.id, action: 'reject' })}
+                  />
+                  <Button
+                    title={t('host.accept')}
+                    style={{ flex: 1 }}
+                    loading={busy === `host_respond:${JSON.stringify({ booking_id: b.id, action: 'accept' })}`}
+                    onPress={() => act('host_respond', { booking_id: b.id, action: 'accept' })}
+                  />
+                </Row>
+              </GuestCard>
+            ))
+          : null}
+
+        {current === 'late'
+          ? late.map((b) => {
+              const until = new Date(Date.parse(b.late_eta!) + 15 * 60_000);
+              return (
+                <GuestCard key={b.id} b={b}>
+                  <Banner tone="warning" icon="walk-outline" text={t('host.eta', { time: time(b.late_eta, tz) })} />
+                  <Button title={t('host.wait', { time: time(until, tz) })} variant="dark" onPress={() => act('host_wait_reply', { booking_id: b.id, reply: 'wait', until: until.toISOString() })} />
+                  <Button title={t('host.cantWait')} variant="secondary" onPress={() => act('host_wait_reply', { booking_id: b.id, reply: 'cant_wait' })} />
+                </GuestCard>
+              );
+            })
+          : null}
+
+        {current === 'arriving' ? arriving.map((b) => <GuestCard key={b.id} b={b} />) : null}
+        {current === 'storing' ? inside.map((b) => <GuestCard key={b.id} b={b} />) : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -8,6 +8,7 @@ import i18n from '@/i18n';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 import { time } from './format';
+import { isPreview } from './preview';
 
 const native = Platform.OS !== 'web';
 
@@ -71,7 +72,7 @@ export function NotificationsBridge() {
   const { session } = useAuth();
   const qc = useQueryClient();
   useEffect(() => {
-    if (!session) return;
+    if (!session || isPreview()) return;
     const ch = supabase
       .channel(`user-${session.user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, (p: any) => {

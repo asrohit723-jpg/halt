@@ -6,7 +6,8 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { QrScanner } from '@/components/HostCamera';
-import { Banner, Button, Field, ProgressLine, Screen, Small, Title } from '@/components/ui';
+import PreviewBanner from '@/components/PreviewBanner';
+import { Banner, Button, Field, Hero, ProgressLine, Screen, Small } from '@/components/ui';
 import { ApiError, callFn } from '@/lib/api';
 import { space } from '@/lib/theme';
 
@@ -47,7 +48,9 @@ export default function Scan() {
 
   return (
     <Screen>
-      <Title>{t('scan.title')}</Title>
+      <PreviewBanner />
+      <Hero>{t('scan.title')}</Hero>
+      <Small style={{ marginBottom: space.lg }}>{t('scan.sub')}</Small>
       {Platform.OS === 'web' ? <Small style={{ marginBottom: space.md }}>{t('scan.webNote')}</Small> : null}
       {active ? <QrScanner paused={busy} onScan={(qr) => lookup({ qr })} /> : null}
       {busy ? <ProgressLine text={t('common.loading')} /> : null}

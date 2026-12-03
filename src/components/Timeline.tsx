@@ -20,7 +20,7 @@ export default function Timeline({ events, tz }: { events: { id: string; type: s
         return (
           <View key={e.id} style={{ flexDirection: 'row', gap: space.md }}>
             <View style={{ alignItems: 'center', width: 14 }}>
-              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.accent, marginTop: 5 }} />
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.ink, marginTop: 5 }} />
               {i < shown.length - 1 ? <View style={{ width: 2, flex: 1, backgroundColor: colors.border }} /> : null}
             </View>
             <View style={{ flex: 1, paddingBottom: space.sm }}>

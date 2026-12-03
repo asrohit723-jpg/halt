@@ -3,6 +3,7 @@
 import { randomUUID } from 'expo-crypto';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import { isPreview, previewFn } from './preview';
 import { isConfigured, supabase } from './supabase';
 
 export class ApiError extends Error {
@@ -28,6 +29,13 @@ export async function callFn<T = any>(
   body: Record<string, unknown> = {},
   opts: { requestId?: string; mutating?: boolean } = {},
 ): Promise<T> {
+  if (isPreview()) {
+    try {
+      return (await previewFn(name, body)) as T;
+    } catch (e: any) {
+      throw new ApiError(e.code ?? 'preview_error', e.message, e.details);
+    }
+  }
   if (!isConfigured) throw new ApiError('not_configured', 'Halt is not connected to its server yet.');
   const mutating = opts.mutating ?? true;
   const payload = mutating ? { ...body, request_id: opts.requestId ?? newRequestId() } : body;

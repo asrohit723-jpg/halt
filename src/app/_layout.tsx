@@ -23,7 +23,8 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <Stack
             screenOptions={{
-              headerTintColor: colors.accent,
+              headerTintColor: colors.text,
+              headerShadowVisible: false,
               headerTitleStyle: { color: colors.text },
               headerBackTitle: t('common.back'),
               contentStyle: { backgroundColor: colors.bg },

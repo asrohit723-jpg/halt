@@ -85,6 +85,14 @@ Sign in to Xcode with a free Apple ID; on the iPhone trust the profile under Set
 
 Before demo day, open the Supabase dashboard so a paused free project wakes up.
 
+## Design
+
+Marketplace-style visual language, in Halt's own brand: white canvas, near-black type (`#222`), soft greys, one coral (`#F43F5E`) used only for primary actions, large rounded photo cards with soft shadows, section dividers, settings-style list rows, pill filters and a sticky "price + action" bar on listing pages. Tokens live in `src/lib/theme.ts`; building blocks in `src/components/ui.tsx` (`SpotPhoto`, `Rating`, `Section`, `ListRow`, `StickyBar`, `PillTabs`, `Toggle`, …). Maps show price pills. Spots without a storefront photo get a tinted placeholder with a type icon.
+
+### Preview with sample data
+
+Until the Supabase keys are in `.env`, the sign-in screen offers **Preview as a traveller** and **Preview as a host**. Every screen then runs on realistic Chennai sample data (`src/lib/preview.ts`): the one-sentence search, results with the mode toggle and map, a spot page, Confirm and pay, live booking pages, the host's Today, Scan → release with a pickup code (`482913`), Earnings and My spot. Nothing is sent anywhere and nothing is charged. The option disappears once the app is connected to Supabase.
+
 ## Running the demo
 
 Demo builds (`EXPO_PUBLIC_DEMO_MODE=true`) show **Demo traveller (Anna)** and **Demo host (Marina Café)** on the sign-in screen. Anna's profile is German with a EUR display currency. Print tags with `npm run tags` and open `scripts/print-tags.html`.

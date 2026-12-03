@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Body, Button, Card, Chip, H2, LinkText, Row, Screen, Small, Title } from '@/components/ui';
-import { LANGUAGES } from '@/i18n';
-import i18n from '@/i18n';
+import PreviewBanner from '@/components/PreviewBanner';
+import { Avatar, Banner, Chip, Hero, ListRow, Row, Screen, Small } from '@/components/ui';
+import i18n, { LANGUAGES } from '@/i18n';
 import { callFn } from '@/lib/api';
-import { confirmAsync } from '@/lib/confirm';
-import { useCredits } from '@/lib/queries';
 import { updateProfile, useAuth, useProfile } from '@/lib/auth';
+import { confirmAsync } from '@/lib/confirm';
 import { money } from '@/lib/format';
 import { switchMode } from '@/lib/mode';
+import { usePreview } from '@/lib/preview';
+import { useCredits } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { space } from '@/lib/theme';
+import { colors, radius, shadow, space, type } from '@/lib/theme';
 
 const CURRENCIES = ['INR', 'GBP', 'EUR', 'USD'];
 
@@ -23,77 +26,111 @@ export default function Profile() {
   const { session } = useAuth();
   const profile = useProfile();
   const credits = useCredits();
+  const qc = useQueryClient();
   const { setLanguage, setDisplayCurrency } = useApp();
   const [err, setErr] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [picker, setPicker] = useState<null | 'lang' | 'cur'>(null);
   const uid = session?.user.id;
   const lang = profile.data?.language ?? i18n.language;
   const cur = profile.data?.display_currency ?? null;
+  const balance = (credits.data ?? []).filter((c) => c.amount > 0);
 
   async function changeLang(code: string) {
     i18n.changeLanguage(code);
     setLanguage(code);
     if (uid) await updateProfile(uid, { language: code }).catch(() => {});
     profile.refetch();
+    setPicker(null);
   }
   async function changeCur(code: string) {
     setDisplayCurrency(code);
     if (uid) await updateProfile(uid, { display_currency: code }).catch(() => {});
     profile.refetch();
+    setPicker(null);
+  }
+  async function signOut() {
+    if (usePreview.getState().on) usePreview.getState().set(false);
+    else await supabase.auth.signOut();
+    qc.clear();
+    router.replace('/sign-in');
   }
   async function deleteAccount() {
     if (!(await confirmAsync(t('profile.deleteConfirm')))) return;
-    setDeleting(true);
     setErr(null);
     try {
       await callFn('delete_account', {});
-      await supabase.auth.signOut();
-      router.replace('/sign-in');
+      await signOut();
     } catch (e: any) {
       setErr(e.code === 'blocked' ? t('profile.deleteBlocked') : e.message);
-    } finally {
-      setDeleting(false);
     }
   }
+  const name = profile.data?.name ?? session?.user.email?.split('@')[0] ?? '';
 
   return (
-    <Screen>
-      <Title>{t('profile.title')}</Title>
-      <Body muted>{session?.user.email}</Body>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Screen>
+        <PreviewBanner />
+        <Hero>{t('profile.title')}</Hero>
+        <View style={[{ borderRadius: radius.lg, padding: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.lg, backgroundColor: colors.bg, marginBottom: space.xl }, shadow]}>
+          <Avatar name={name} size={64} />
+          <View style={{ flex: 1 }}>
+            <Text style={type.h2}>{name}</Text>
+            <Small>{session?.user.email}</Small>
+          </View>
+        </View>
 
-      <H2>{t('profile.credits')}</H2>
-      <Card>
-        {(credits.data ?? []).filter((c) => c.amount > 0).length ? (
-          credits.data!.filter((c) => c.amount > 0).map((c) => <Body key={c.currency}>{money(c.amount, c.currency)}</Body>)
-        ) : (
-          <Body muted>{money(0, 'INR')}</Body>
-        )}
-        <Small>{t('profile.creditsNote')}</Small>
-        <Button title={t('profile.buyCredits')} variant="secondary" onPress={() => router.push('/credits')} />
-      </Card>
+        <Pressable
+          onPress={() => router.push('/credits')}
+          accessibilityRole="button"
+          style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.lg }}>
+          <View style={{ flex: 1 }}>
+            <Text style={type.h3}>{t('profile.credits')}</Text>
+            <Small>{balance.length ? balance.map((c) => money(c.amount, c.currency)).join(' · ') : t('profile.creditsNote')}</Small>
+          </View>
+          <Ionicons name="wallet-outline" size={36} color={colors.accent} />
+        </Pressable>
 
-      <H2>{t('profile.language')}</H2>
-      <Row style={{ flexWrap: 'wrap' }}>
-        {LANGUAGES.map((l) => (
-          <Chip key={l.code} label={l.label} selected={lang === l.code} onPress={() => changeLang(l.code)} />
-        ))}
-      </Row>
+        <Text style={[type.h2, { marginTop: space.lg, marginBottom: space.sm }]}>{t('profile.settings')}</Text>
+        <ListRow icon="language-outline" title={t('profile.language')} subtitle={LANGUAGES.find((l) => l.code === lang)?.label} onPress={() => setPicker('lang')} />
+        <ListRow icon="cash-outline" title={t('profile.currency')} subtitle={cur ?? '—'} onPress={() => setPicker('cur')} />
 
-      <H2>{t('profile.currency')}</H2>
-      <Row style={{ flexWrap: 'wrap' }}>
-        {CURRENCIES.map((c) => (
-          <Chip key={c} label={c} selected={cur === c} onPress={() => changeCur(c)} />
-        ))}
-      </Row>
+        <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('profile.hostingTitle')}</Text>
+        <ListRow icon="storefront-outline" title={t('profile.switchToHost')} subtitle={t('profile.hostingSub')} onPress={() => switchMode(uid, 'host')} />
 
-      <View style={{ marginTop: space.xl, gap: space.md }}>
-        <Button title={t('profile.switchToHost')} onPress={() => switchMode(uid, 'host')} />
-        <LinkText title={t('profile.terms')} onPress={() => router.push('/legal/terms')} />
-        <LinkText title={t('profile.privacy')} onPress={() => router.push('/legal/privacy')} />
-        <Button title={t('profile.signOut')} variant="secondary" onPress={() => supabase.auth.signOut().then(() => router.replace('/sign-in'))} />
+        <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('profile.legal')}</Text>
+        <ListRow icon="document-text-outline" title={t('profile.terms')} onPress={() => router.push('/legal/terms')} />
+        <ListRow icon="shield-outline" title={t('profile.privacy')} onPress={() => router.push('/legal/privacy')} />
+
         {err ? <Banner text={err} tone="danger" /> : null}
-        <Button title={t('profile.delete')} variant="danger" onPress={deleteAccount} loading={deleting} />
-      </View>
-    </Screen>
+        <View style={{ marginTop: space.xl }}>
+          <ListRow icon="log-out-outline" title={t('profile.signOut')} onPress={signOut} />
+          <ListRow icon="trash-outline" title={t('profile.delete')} danger onPress={deleteAccount} />
+        </View>
+        <View style={{ height: 80 }} />
+      </Screen>
+
+      {/* Floating pill, like a marketplace "switch to hosting" toggle. */}
+      <Pressable
+        onPress={() => switchMode(uid, 'host')}
+        accessibilityRole="button"
+        style={[{ position: 'absolute', bottom: space.xl, alignSelf: 'center', backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: space.xl, paddingVertical: 14, flexDirection: 'row', gap: 8, alignItems: 'center' }, shadow]}>
+        <Ionicons name="swap-horizontal" size={18} color="#fff" />
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t('profile.switchToHost')}</Text>
+      </Pressable>
+
+      <Modal visible={!!picker} transparent animationType="slide" onRequestClose={() => setPicker(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setPicker(null)} />
+        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xl, paddingBottom: space.xxxl }}>
+          <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center', gap: space.lg }}>
+            <Text style={type.h2}>{picker === 'lang' ? t('profile.language') : t('profile.currency')}</Text>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {picker === 'lang'
+                ? LANGUAGES.map((l) => <Chip key={l.code} label={l.label} selected={lang === l.code} onPress={() => changeLang(l.code)} />)
+                : CURRENCIES.map((c) => <Chip key={c} label={c} selected={cur === c} onPress={() => changeCur(c)} />)}
+            </Row>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }

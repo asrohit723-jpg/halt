@@ -58,3 +58,12 @@ Choices made where the PRD left room, in build order. Each one keeps the demo sc
 ## Not verified at build time (needs the owner's keys)
 
 - No Supabase, Stripe, Gemini, Groq or Google keys were supplied, so the functions were type-checked with Deno and the SQL tested in PGlite, but nothing has run against a live project yet. Manual capture in INR, Billing meters in the sandbox and the AI eval pass rate must be confirmed once keys are in place.
+
+## Design pass (marketplace style)
+
+- **Look and feel** follows a marketplace/rental-app pattern (white canvas, big rounded photos, bold headings, coral primary action, sticky price bar, price pills on the map, list-row settings, floating "Switch to hosting" pill) while keeping Halt's own name, mark and colour. No third-party logos, fonts or assets are used; the system font stays.
+- **Coral is for actions only.** Selection, toggles, timeline dots and secondary buttons use near-black, so the one primary action per screen stands out.
+- **Photo placeholders:** seeded spots have no storefront photos, so cards show a soft tint per spot type with an outline icon instead of an empty box.
+- **Map tiles:** OpenStreetMap standard tiles with attribution (CARTO basemaps now require an API key).
+- **Mode toggle** is a two-option segmented control on the results screen ("Near Marina beach" / "Near Chennai Airport") instead of a text link; the plan chips moved behind a search-summary pill in the results header.
+- **Preview mode** (sample data, no network) is offered only when Supabase is not configured, so the UI can be reviewed before keys exist. It is clearly labelled on every main screen and never available in a connected build.

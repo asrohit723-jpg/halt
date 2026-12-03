@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -149,10 +150,13 @@ export default function Release() {
                 }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}>
-                <Card style={{ borderColor: on ? colors.accent : colors.border, borderWidth: on ? 2 : 1 }}>
-                  <Body style={{ fontWeight: '700' }}>
-                    {on ? '☑' : '☐'} {g.position}. {g.tag_code}
-                  </Body>
+                <Card style={{ borderColor: on ? colors.ink : colors.border, borderWidth: on ? 2 : 1 }}>
+                  <Row>
+                    <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={colors.text} />
+                    <Body style={{ fontWeight: '700' }}>
+                      {g.position}. {g.tag_code}
+                    </Body>
+                  </Row>
                   {g.description ? <Small>{g.description}</Small> : null}
                 </Card>
               </Pressable>

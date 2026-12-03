@@ -1,18 +1,20 @@
 import { useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { router, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Body, Button, Card, EmptyState, KV, LinkText, Screen, Small, Title } from '@/components/ui';
+import { Banner, Button, EmptyState, IconButton, KV, LinkText, Rating, Row, Screen, Section, Small, SpotPhoto } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useProfile } from '@/lib/auth';
-import { money, moneyWithApprox, time } from '@/lib/format';
+import { durationMin, money, moneyWithApprox, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
+import { isPreview } from '@/lib/preview';
 import { useApp } from '@/lib/store';
-import { space } from '@/lib/theme';
+import { colors, space, type } from '@/lib/theme';
+import { taxPortion } from '@shared/pricing.ts';
 
 export default function Reserve() {
   const { t } = useTranslation();
@@ -25,11 +27,19 @@ export default function Reserve() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  if (!plan || !card) return <EmptyState text={t('results.none')} />;
+  const header = (
+    <Row style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm }}>
+      <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} />
+      <Text style={[type.h3, { flex: 1, textAlign: 'center', marginRight: 40 }]}>{t('reserve.title')}</Text>
+    </Row>
+  );
+
+  if (!plan || !card) return <Screen header={header}><EmptyState text={t('results.none')} /></Screen>;
   const tz = card.timezone;
   const cur = plan.market.currency;
   const bags = plan.parsed.bags;
   const dropAt = Math.max(Date.now(), Date.parse(plan.parsed.drop_at));
+  const stayMin = Math.max(60, Math.ceil((card.collect_by - dropAt) / 3_600_000) * 60);
 
   async function pay() {
     if (busy) return;
@@ -56,6 +66,10 @@ export default function Reserve() {
         },
         { requestId: requestId.current },
       );
+      if (isPreview()) {
+        router.replace(`/booking/${res.booking_id}`);
+        return;
+      }
       if (Platform.OS === 'web') {
         window.location.assign(res.url);
         return;
@@ -72,30 +86,44 @@ export default function Reserve() {
   }
 
   return (
-    <Screen
-      edges={[]}
-      footer={
-        <>
-          <Small>{t('reserve.rules', { limit: money(plan.market.valuables_limit ?? 1000000, cur) })}</Small>
-          <LinkText title={t('reserve.fullTerms')} onPress={() => router.push('/legal/terms')} />
-          <Button title={t('reserve.pay')} onPress={pay} loading={busy} testID="pay" />
-        </>
-      }>
-      <Stack.Screen options={{ title: t('reserve.title') }} />
-      <Title>{card.name}</Title>
-      <Card>
-        <KV k={t('home.bags')} v={String(bags)} />
+    <Screen edges={['top']} header={header} footer={<Button title={t('reserve.pay')} onPress={pay} loading={busy} testID="pay" icon="lock-closed" />}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Row style={{ gap: space.lg, alignItems: 'center' }}>
+        <SpotPhoto uri={card.storefront_url} spotType={card.type} height={96} style={{ width: 110 }} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={type.h3} numberOfLines={2}>
+            {card.name}
+          </Text>
+          <Small>{t(`spotType.${card.type}`)}</Small>
+          <Rating avg={card.rating_avg} count={card.rating_count} size={13} />
+        </View>
+      </Row>
+
+      <Section title={t('reserve.yourStay')}>
         <KV k={t('reserve.dropOff')} v={time(dropAt, tz)} />
         <KV k={t('reserve.collect')} v={time(card.collect_by, tz)} />
-        <KV k={t('reserve.estimate')} v={moneyWithApprox(card.price, cur, profile.data?.display_currency)} />
-      </Card>
-      <Body style={{ marginTop: space.sm, lineHeight: 24 }}>
-        {t('reserve.hold', {
-          hold: money(card.hold, cur),
-          from: money(plan.market.first_block_price * bags, cur),
-          bags: t('common.bags', { count: bags }),
-        })}
-      </Body>
+        <KV k={t('home.bags')} v={String(bags)} />
+      </Section>
+
+      <Section title={t('reserve.priceDetails')}>
+        <KV k={t('reserve.estimateLine', { bags: t('common.bags', { count: bags }), duration: durationMin(stayMin) })} v={money(card.price, cur)} />
+        <KV k={t('reserve.taxLine', { rate: Math.round(plan.market.tax_rate * 100) })} v={money(taxPortion(card.price, plan.market.tax_rate), cur)} />
+        <View style={{ height: 1, backgroundColor: colors.border, marginVertical: space.sm }} />
+        <KV k={t('reserve.estimate')} v={moneyWithApprox(card.price, cur, profile.data?.display_currency)} strong />
+      </Section>
+
+      <Section title={t('reserve.howHold')}>
+        <Text style={[type.body, { lineHeight: 24 }]}>
+          {t('reserve.hold', { hold: money(card.hold, cur), from: money(plan.market.first_block_price * bags, cur), bags: t('common.bags', { count: bags }) })}
+        </Text>
+      </Section>
+
+      <Section title={t('reserve.groundRules')}>
+        <Text style={[type.body, { lineHeight: 24 }]}>{t('reserve.rules', { limit: money(plan.market.valuables_limit ?? 1000000, cur) })}</Text>
+        <LinkText title={t('reserve.fullTerms')} onPress={() => router.push('/legal/terms')} />
+      </Section>
+
+      <Small style={{ marginTop: space.lg }}>{t('reserve.agreeByPaying')}</Small>
       {busy ? <Small style={{ marginTop: space.md }}>{t('reserve.opening')}</Small> : null}
       {err ? <Banner text={err} tone="danger" /> : null}
     </Screen>

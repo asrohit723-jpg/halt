@@ -1,17 +1,19 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 
+import Map from '@/components/Map';
 import { reasonLine } from '@/components/SpotCard';
-import { Banner, Body, Button, Card, Chip, EmptyState, H2, Row, Screen, SkeletonList, Small, Title } from '@/components/ui';
+import { Avatar, Banner, Button, EmptyState, Feature, IconButton, Rating, Row, Screen, Section, SkeletonList, SpotPhoto, StickyBar } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
-import { moneyWithApprox, time } from '@/lib/format';
+import { approxOnly, dateTime, money, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
+import { isPreview, PREVIEW_REVIEWS } from '@/lib/preview';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { radius, space } from '@/lib/theme';
+import { colors, radius, space, type } from '@/lib/theme';
 
 const WARN_MIN = 90; // see DECISIONS.md: warn when a spot closes less than 90 min after collect-by
 const MIN_SLACK = 30;
@@ -30,6 +32,7 @@ export default function SpotDetail() {
     queryKey: ['reviews', id],
     enabled: !!id,
     queryFn: async () => {
+      if (isPreview()) return PREVIEW_REVIEWS;
       const { data } = await supabase.from('reviews').select('id, stars, tags, comment, created_at').eq('spot_id', id!).order('created_at', { ascending: false }).limit(10);
       return data ?? [];
     },
@@ -37,7 +40,7 @@ export default function SpotDetail() {
 
   if (!plan || !card) {
     return (
-      <Screen edges={[]}>
+      <Screen>
         <EmptyState text={t('results.none')} />
       </Screen>
     );
@@ -48,58 +51,121 @@ export default function SpotDetail() {
   const tooEarly = gapMin < MIN_SLACK;
   const beware = !tooEarly && gapMin < WARN_MIN;
   const earlier = card.closes_at ? card.closes_at - MIN_SLACK * 60_000 : null;
+  const price = money(card.price, plan.market.currency);
+  const approx = approxOnly(card.price, plan.market.currency, profile.data?.display_currency);
 
   function reserve(collectBy?: number) {
     setDraft({ selected: { ...card!, collect_by: collectBy ?? card!.collect_by, relaxed: card!.relaxed || !!card!.closes_too_early }, collectOverride: collectBy ?? null });
     router.push(`/reserve/${card!.id}`);
   }
 
-  return (
-    <Screen
-      edges={[]}
-      footer={
-        tooEarly ? (
-          <>
-            {earlier && earlier > Date.now() + 30 * 60_000 ? (
-              <Button title={t('spot.collectInstead', { time: time(earlier, tz) })} onPress={() => reserve(earlier)} />
-            ) : null}
-            <Button title={t('spot.chooseAnother')} variant="secondary" onPress={() => router.back()} />
-          </>
-        ) : (
-          <Button title={t('results.reserve')} onPress={() => reserve()} />
-        )
-      }>
-      <Stack.Screen options={{ title: card.name }} />
-      {card.storefront_url ? <Image source={{ uri: card.storefront_url }} style={{ height: 180, borderRadius: radius.md, marginBottom: space.md }} /> : null}
-      <Title>{card.name}</Title>
-      <Row style={{ flexWrap: 'wrap', marginBottom: space.sm }}>
-        <Chip label={t(`spotType.${card.type}`)} />
-        {card.is_featured ? <Chip label={t('results.featured')} tone="success" /> : null}
-        <Chip label={card.is_24h ? t('results.open247') : t('results.openUntil', { time: time(card.closes_at, tz) })} />
-      </Row>
-      {tooEarly ? <Banner tone="danger" text={t('spot.tooEarly', { closes: time(card.closes_at, tz) })} /> : null}
-      {beware ? <Banner tone="danger" text={t('spot.beware', { closes: time(card.closes_at, tz), collect: time(card.collect_by, tz) })} /> : null}
-      <Card>
-        <Body style={{ fontWeight: '700' }}>{t('results.price', { price: moneyWithApprox(card.price, plan.market.currency, profile.data?.display_currency) })}</Body>
-        <Small>{t('results.freeSlots', { count: card.free_slots })}</Small>
-        <Small>
-          {t('home.collectBy')}: {time(card.collect_by, tz)}
-        </Small>
-        {card.reasons.length ? <Body style={{ fontWeight: '600' }}>{reasonLine(card, ctx)}</Body> : null}
-        {card.landmark ? <Small>📍 {card.landmark}</Small> : null}
-        {card.offer_text ? <Small>🎁 {t('spot.offer', { offer: card.offer_text })}</Small> : null}
-        <Small>{t('results.approxPin')}</Small>
-      </Card>
-      <H2>{t('spot.reviews')}</H2>
-      {card.ai_summary ? <Body style={{ fontStyle: 'italic', marginBottom: space.sm }}>“{card.ai_summary}”</Body> : null}
-      {reviews.isLoading ? <SkeletonList count={2} height={60} /> : null}
-      {(reviews.data ?? []).map((r: any) => (
-        <View key={r.id} style={{ paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: '#eee' }}>
-          <Body>{'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}</Body>
-          {r.comment ? <Body>{r.comment}</Body> : null}
-          {r.tags?.length ? <Small>{r.tags.map((x: string) => t(`tags.${x}`)).join(' · ')}</Small> : null}
+  const footer = tooEarly ? (
+    <View style={{ gap: space.sm }}>
+      {earlier && earlier > Date.now() + 30 * 60_000 ? <Button title={t('spot.collectInstead', { time: time(earlier, tz) })} onPress={() => reserve(earlier)} /> : null}
+      <Button title={t('spot.chooseAnother')} variant="secondary" onPress={() => router.back()} />
+    </View>
+  ) : (
+    <StickyBar
+      left={
+        <View>
+          <Text style={{ fontSize: 17, color: colors.text }}>
+            <Text style={{ fontWeight: '700' }}>{price}</Text> {t('results.totalSuffix')}
+          </Text>
+          {approx ? <Text style={type.tiny}>{approx}</Text> : null}
+          <Text style={{ fontSize: 14, color: colors.text, textDecorationLine: 'underline' }}>{t('results.collectByShort', { time: time(card.collect_by, tz) })}</Text>
         </View>
-      ))}
+      }
+      action={<Button title={t('results.reserve')} onPress={() => reserve()} testID="reserve" />}
+    />
+  );
+
+  const list = reviews.data ?? [];
+
+  return (
+    <Screen edges={[]} padded={false} footer={footer}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View>
+        <SpotPhoto uri={card.storefront_url} spotType={card.type} height={300} rounded={false} />
+        <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} style={{ position: 'absolute', top: 48, left: space.lg }} />
+      </View>
+
+      <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl }}>
+        <Text style={type.title}>{card.name}</Text>
+        <Text style={[type.body, { marginTop: 4 }]}>
+          {t(`spotType.${card.type}`)} · {card.landmark ?? ctx.lastStop ?? ctx.departure}
+        </Text>
+        <View style={{ marginTop: 6 }}>
+          <Rating avg={card.rating_avg} count={card.rating_count} />
+        </View>
+
+        {card.is_featured ? (
+          <View style={{ marginTop: space.xl, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+            <Ionicons name="ribbon-outline" size={30} color={colors.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.h3}>{t('results.featured')}</Text>
+              <Text style={type.small}>{t('spot.featuredBody')}</Text>
+            </View>
+            <View style={{ alignItems: 'center' }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>{Number(card.rating_avg).toFixed(2)}</Text>
+              <Text style={type.tiny}>{t('results.reviewsCount', { count: card.rating_count })}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {tooEarly ? <Banner tone="danger" text={t('spot.tooEarly', { closes: time(card.closes_at, tz) })} /> : null}
+        {beware ? <Banner tone="danger" text={t('spot.beware', { closes: time(card.closes_at, tz), collect: time(card.collect_by, tz) })} /> : null}
+
+        <Section title={t('spot.offers')}>
+          <Feature
+            icon="time-outline"
+            title={card.is_24h ? t('results.open247') : t('results.openUntil', { time: time(card.closes_at, tz) })}
+            subtitle={t('results.collectByShort', { time: time(card.collect_by, tz) })}
+          />
+          <Feature
+            icon="navigate-outline"
+            title={t('reason.near_departure', { min: card.to_departure_min, place: ctx.departure })}
+            subtitle={ctx.lastStop ? t('results.fromAnchor', { min: card.from_last_stop_min, place: ctx.lastStop }) : undefined}
+          />
+          <Feature icon="briefcase-outline" title={t('results.freeSlots', { count: card.free_slots })} subtitle={t('spot.slotRule')} />
+          <Feature icon="shield-checkmark-outline" title={t('spot.custodyTitle')} subtitle={t('spot.custody')} />
+          {card.offer_text ? <Feature icon="gift-outline" title={card.offer_text} subtitle={t('spot.offerSub')} /> : null}
+          {card.reasons.length ? <Feature icon="sparkles-outline" title={t('spot.whyTitle')} subtitle={reasonLine(card, ctx)} /> : null}
+        </Section>
+
+        <Section title={card.rating_count ? `★ ${Number(card.rating_avg).toFixed(2)} · ${t('results.reviewsCount', { count: card.rating_count })}` : t('spot.reviews')}>
+          {card.ai_summary ? (
+            <Row style={{ alignItems: 'flex-start', marginBottom: space.lg }}>
+              <Ionicons name="sparkles" size={18} color={colors.accent} />
+              <Text style={[type.body, { flex: 1 }]}>{card.ai_summary}</Text>
+            </Row>
+          ) : null}
+          {reviews.isLoading ? <SkeletonList count={1} height={120} /> : null}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
+            {list.map((r: any, i: number) => (
+              <View key={r.id} style={{ width: 280, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.lg, gap: space.sm }}>
+                <Row>
+                  <Avatar name={['A', 'R', 'S', 'M', 'P'][i % 5]} size={36} dark={false} />
+                  <View>
+                    <Text style={{ fontWeight: '600', color: colors.text }}>{t('spot.traveller')}</Text>
+                    <Text style={type.tiny}>{dateTime(r.created_at, tz)}</Text>
+                  </View>
+                </Row>
+                <Text style={{ fontSize: 12, color: colors.text }}>{'★'.repeat(r.stars)}</Text>
+                {r.comment ? (
+                  <Text style={type.body} numberOfLines={4}>
+                    {r.comment}
+                  </Text>
+                ) : null}
+                {r.tags?.length ? <Text style={type.small}>{r.tags.map((x: string) => t(`tags.${x}`)).join(' · ')}</Text> : null}
+              </View>
+            ))}
+          </ScrollView>
+        </Section>
+
+        <Section title={t('spot.location')} subtitle={t('results.approxPin')}>
+          <Map height={200} points={[{ id: card.id, lat: card.lat_approx, lng: card.lng_approx, label: card.name, kind: 'spot' }]} />
+        </Section>
+      </View>
     </Screen>
   );
 }

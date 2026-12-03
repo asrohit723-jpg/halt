@@ -1,14 +1,15 @@
 // My spot: hours, "Closed today", capacity, offer, photos. Closing or shortening hours while bags are
 // inside or bookings are arriving asks for a handover time or to move the arriving bookings.
 import { useEffect, useRef, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import HoursEditor, { type HoursValue } from '@/components/HoursEditor';
 import TimePicker from '@/components/TimePicker';
-import { Banner, Body, Button, Card, ErrorState, Field, H2, Row, Screen, SkeletonList, Small, Stepper, Title } from '@/components/ui';
+import PreviewBanner from '@/components/PreviewBanner';
+import { Toggle, Banner, Body, Button, Card, ErrorState, Field, H2, Hero, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { time } from '@/lib/format';
@@ -76,7 +77,10 @@ export default function MySpot() {
 
   return (
     <Screen>
-      <Title>{spot.name}</Title>
+      <PreviewBanner />
+      <SpotPhoto uri={spot.storefront_photo ? urls[spot.storefront_photo] : null} spotType={spot.type} height={180} badge={spot.status === 'approved' ? t('host.live') : t('host.pendingShort')} />
+      <Hero style={{ marginTop: space.lg, marginBottom: 4 }}>{spot.name}</Hero>
+      <Small style={{ marginBottom: space.lg }}>{spot.spot_private?.address ?? spot.landmark ?? ''}</Small>
       {spot.status === 'pending' ? <Banner tone="warning" text={t('host.pendingShort')} /> : null}
       {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
 
@@ -93,7 +97,7 @@ export default function MySpot() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <Body style={{ fontWeight: '700' }}>{t('host.closedToday')}</Body>
-          <Switch value={closedToday} disabled={busy} onValueChange={(v) => save({ closed_today: v })} />
+          <Toggle value={closedToday} disabled={busy} onValueChange={(v) => save({ closed_today: v })} />
         </Row>
       </Card>
 

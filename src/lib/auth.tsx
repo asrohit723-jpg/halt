@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isConfigured, supabase } from './supabase';
 import i18n from '@/i18n';
 import { useApp } from './store';
+import { PREVIEW_PROFILE, PREVIEW_USER, usePreview } from './preview';
 
 interface AuthCtx {
   session: Session | null;
@@ -31,7 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, [qc]);
 
-  return <Ctx.Provider value={{ session, ready }}>{children}</Ctx.Provider>;
+  const preview = usePreview((s) => s.on);
+  const value = preview
+    ? { session: { user: { id: PREVIEW_USER.id, email: PREVIEW_USER.email } } as unknown as Session, ready: true }
+    : { session, ready };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {
@@ -56,6 +61,7 @@ export function useProfile() {
     queryKey: ['profile', session?.user.id],
     enabled: !!session,
     queryFn: async () => {
+      if (usePreview.getState().on) return { ...PREVIEW_PROFILE, last_mode: useApp.getState().mode } as Profile;
       const { data, error } = await supabase.from('profiles').select('*').eq('user_id', session!.user.id).maybeSingle();
       if (error) throw error;
       return data as Profile | null;
@@ -73,6 +79,10 @@ export function useProfile() {
 
 /** Profile fields the user may change directly (RLS limits updates to these columns). */
 export async function updateProfile(userId: string, patch: Partial<Pick<Profile, 'name' | 'language' | 'display_currency' | 'last_mode'>>) {
+  if (usePreview.getState().on) {
+    Object.assign(PREVIEW_PROFILE, patch);
+    return;
+  }
   const { error } = await supabase.from('profiles').update(patch).eq('user_id', userId);
   if (error) throw error;
 }

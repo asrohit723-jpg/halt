@@ -1,34 +1,61 @@
-// Plain light theme, one accent colour, system font, large type.
+// Halt design tokens. Marketplace-style visual language: white canvas, near-black type,
+// soft greys, one warm coral for primary actions, large rounded photos and soft shadows.
+import { Platform, type ViewStyle } from 'react-native';
 
 export const colors = {
   bg: '#FFFFFF',
-  surface: '#F5F6FA',
-  border: '#E3E6EE',
-  text: '#14161F',
-  muted: '#5C6275',
-  accent: '#2F49D1',
-  accentSoft: '#E8ECFF',
+  surface: '#F7F7F7',
+  surfaceAlt: '#EBEBEB',
+  border: '#DDDDDD',
+  borderStrong: '#B0B0B0',
+  text: '#222222',
+  muted: '#6A6A6A',
+  faint: '#929292',
+  accent: '#F43F5E', // Halt coral: primary actions only
+  accentPressed: '#D92C4B',
+  accentSoft: '#FFF1F3',
   onAccent: '#FFFFFF',
-  success: '#1B7F4B',
-  successSoft: '#E3F5EA',
-  warning: '#A15C00',
-  warningSoft: '#FFF2DC',
-  danger: '#C0262D',
-  dangerSoft: '#FDE7E8',
-  info: '#2F49D1',
-  infoSoft: '#E8ECFF',
+  ink: '#222222', // secondary buttons, selected chips
+  success: '#008A05',
+  successSoft: '#EAF6EA',
+  warning: '#B4690E',
+  warningSoft: '#FEF5E7',
+  danger: '#C13515',
+  dangerSoft: '#FFF0ED',
+  info: '#1F5FBF',
+  infoSoft: '#EEF4FD',
+  star: '#222222',
 };
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
+export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
+
 export const type = {
-  title: { fontSize: 28, fontWeight: '700' as const, color: colors.text },
-  h2: { fontSize: 20, fontWeight: '700' as const, color: colors.text },
-  body: { fontSize: 17, color: colors.text },
-  small: { fontSize: 14, color: colors.muted },
+  hero: { fontSize: 32, lineHeight: 38, fontWeight: '800' as const, color: colors.text, letterSpacing: -0.5 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.3 },
+  h2: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.2 },
+  h3: { fontSize: 18, lineHeight: 24, fontWeight: '600' as const, color: colors.text },
+  body: { fontSize: 16, lineHeight: 22, color: colors.text },
+  small: { fontSize: 14, lineHeight: 19, color: colors.muted },
+  tiny: { fontSize: 12, lineHeight: 16, color: colors.muted },
   big: { fontSize: 44, fontWeight: '800' as const, color: colors.text, letterSpacing: 6 },
 };
+
 export const MIN_TAP = 48;
+
+/** Soft card shadow. */
+export const shadow: ViewStyle = Platform.select({
+  web: { boxShadow: '0 6px 16px rgba(0,0,0,0.12)' } as ViewStyle,
+  android: { elevation: 4 },
+  default: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+})!;
+
+/** Lighter shadow for floating bars and pills. */
+export const shadowSm: ViewStyle = Platform.select({
+  web: { boxShadow: '0 2px 8px rgba(0,0,0,0.10)' } as ViewStyle,
+  android: { elevation: 2 },
+  default: { shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+})!;
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -43,7 +70,7 @@ export function toneColors(t: Tone) {
     case 'info':
       return { fg: colors.info, bg: colors.infoSoft };
     default:
-      return { fg: colors.muted, bg: colors.surface };
+      return { fg: colors.text, bg: colors.surface };
   }
 }
 
@@ -59,4 +86,13 @@ export const STATUS_TONE: Record<string, Tone> = {
   cancelled: 'neutral',
   expired: 'neutral',
   payment_failed: 'danger',
+};
+
+/** Soft tint per spot type, used behind the photo placeholder. */
+export const TYPE_TINT: Record<string, { bg: string; icon: string }> = {
+  cafe: { bg: '#F6E7DA', icon: 'cafe-outline' },
+  restaurant: { bg: '#F9E2E2', icon: 'restaurant-outline' },
+  hotel: { bg: '#E3ECF7', icon: 'bed-outline' },
+  shop: { bg: '#E6F2E4', icon: 'storefront-outline' },
+  other: { bg: '#ECE8F5', icon: 'location-outline' },
 };

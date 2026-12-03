@@ -3,6 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { callFn } from './api';
 import { useAuth } from './auth';
 import { isConfigured, supabase } from './supabase';
+import {
+  isPreview,
+  PREVIEW_BOOKINGS,
+  PREVIEW_EVENTS,
+  PREVIEW_HOST_BOOKINGS,
+  PREVIEW_MARKETS,
+} from './preview';
 
 export function useCredits() {
   const { session } = useAuth();
@@ -10,6 +17,7 @@ export function useCredits() {
     queryKey: ['credits', session?.user.id],
     enabled: !!session,
     queryFn: async () => {
+      if (isPreview()) return [{ currency: 'INR', amount: 30000 }];
       const { data, error } = await supabase.from('credit_balances').select('currency, amount');
       if (error) throw error;
       return (data ?? []) as { currency: string; amount: number }[];
@@ -81,7 +89,7 @@ export interface Booking {
 /** Opportunistic scheduler run (covers projects without pg_cron). Throttled server-side. */
 let lastTick = 0;
 export function tickScheduler() {
-  if (!isConfigured || Date.now() - lastTick < 60_000) return;
+  if (!isConfigured || isPreview() || Date.now() - lastTick < 60_000) return;
   lastTick = Date.now();
   supabase.functions.invoke('scheduler', { body: {} }).catch(() => {});
 }
@@ -92,6 +100,7 @@ export function useMyBookings() {
     queryKey: ['bookings', 'mine', session?.user.id],
     enabled: !!session,
     queryFn: async () => {
+      if (isPreview()) return PREVIEW_BOOKINGS as Booking[];
       tickScheduler();
       const { data, error } = await supabase
         .from('bookings')
@@ -112,6 +121,7 @@ export function useBooking(id: string | undefined) {
     enabled: !!id,
     refetchInterval: 30_000,
     queryFn: async () => {
+      if (isPreview()) return [...PREVIEW_BOOKINGS, ...PREVIEW_HOST_BOOKINGS].find((b) => b.id === id) as Booking;
       tickScheduler();
       const { data, error } = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', id!).single();
       if (error) throw error;
@@ -125,6 +135,15 @@ export function useBookingExtras(id: string | undefined, enabled = true) {
     queryKey: ['booking', id, 'extras'],
     enabled: !!id && enabled,
     queryFn: async () => {
+      if (isPreview()) {
+        const b = PREVIEW_BOOKINGS.find((x) => x.id === id);
+        return {
+          events: PREVIEW_EVENTS(id!),
+          plan: {},
+          address: b && b.status !== 'released' ? { address: `12 Kamarajar Salai, Chennai 600005`, lat: b.spots.lat_approx, lng: b.spots.lng_approx, phone: '+919840012345' } : null,
+          payments: [],
+        };
+      }
       const [ev, priv, addr, pay] = await Promise.all([
         supabase.from('custody_events').select('id, type, detail, created_at, bag_id').eq('booking_id', id!).order('created_at'),
         supabase.from('booking_private').select('plan_context').eq('booking_id', id!).maybeSingle(),
@@ -160,6 +179,7 @@ export function useMarkets() {
     queryKey: ['markets'],
     staleTime: 3_600_000,
     queryFn: async () => {
+      if (isPreview()) return PREVIEW_MARKETS;
       const { data, error } = await supabase.from('markets').select('*');
       if (error) throw error;
       return data as any[];
@@ -182,6 +202,7 @@ export function useHostBookings(spotId: string | undefined) {
     enabled: !!spotId,
     refetchInterval: 30_000,
     queryFn: async () => {
+      if (isPreview()) return PREVIEW_HOST_BOOKINGS as Booking[];
       tickScheduler();
       const { data, error } = await supabase
         .from('bookings')

@@ -34,6 +34,13 @@ export function moneyWithApprox(minor: number | null | undefined, currency: stri
   return `${base} (≈ ${money(c, display)} ${i18n.t('common.approx')})`;
 }
 
+/** "≈ €3.30 approx." in the display currency, or null when it matches. */
+export function approxOnly(minor: number | null | undefined, currency: string, display?: string | null): string | null {
+  if (minor == null || !display || display === currency) return null;
+  const c = approxConvert(minor, currency, display);
+  return c == null ? null : `≈ ${money(c, display)} ${i18n.t('common.approx')}`;
+}
+
 export function time(t: string | number | Date | null | undefined, tz?: string): string {
   if (t == null) return '—';
   const d = new Date(t);

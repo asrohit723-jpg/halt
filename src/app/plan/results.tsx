@@ -100,7 +100,7 @@ export default function Results() {
         </Row>
       )}
 
-      {plan.last_stop ? (
+      {plan.last_stop && !tooLate ? (
         <View style={{ flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, padding: 4, marginBottom: space.lg }}>
           {(['near_last_stop', 'near_departure'] as const).map((m) => {
             const on = m === mode;
@@ -124,7 +124,7 @@ export default function Results() {
       <Map points={points} height={240} selectedId={selected} onSelect={(id) => (cards.some((c) => c.id === id) ? setSelected(id) : null)} />
       <Text style={[type.tiny, { marginTop: -8, marginBottom: space.lg }]}>{t('results.approxPin')}</Text>
 
-      <Text style={[type.h2, { marginBottom: space.lg }]}>{t('results.countTitle', { count: cards.length })}</Text>
+      {tooLate ? null : <Text style={[type.h2, { marginBottom: space.lg }]}>{t('results.countTitle', { count: cards.length })}</Text>}
       {cards.length ? (
         cards.map((c, i) => (
           <View key={c.id} style={selected === c.id ? { borderLeftWidth: 3, borderLeftColor: colors.ink, paddingLeft: space.md, marginLeft: -space.md - 3 } : undefined}>

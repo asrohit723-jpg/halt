@@ -259,8 +259,9 @@ export async function decide(
   const both: Record<PlanMode, SpotCard[]> = { near_departure: rank('near_departure'), near_last_stop: rank('near_last_stop') };
   if (!cards.length) return { mode: codeMode, results: both, explanation: null as string | null, outcome: 'fallback_code' };
 
-  const shortlist = both[codeMode].slice(0, 8);
-  const altShort = both[codeMode === 'near_departure' ? 'near_last_stop' : 'near_departure'].slice(0, 8);
+  // Five per mode keeps the request small (fast, and within Groq's free token budget).
+  const shortlist = both[codeMode].slice(0, 5);
+  const altShort = both[codeMode === 'near_departure' ? 'near_last_stop' : 'near_departure'].slice(0, 5);
   const pool = [...new Map([...shortlist, ...altShort].map((c) => [c.id, c])).values()];
   const data = {
     departure: ctx.departureName,
@@ -282,7 +283,8 @@ export async function decide(
       free_slots: c.free_slots,
     })),
   };
-  const r = await aiText(db, 'plan.decide', DECIDE_SYSTEM.replace('{LANG}', ctx.language || 'en'), JSON.stringify(data), DecideSchema, null);
+  // Picking spots is a nice-to-have on top of the code ranking, so it gets a shorter Gemini timeout.
+  const r = await aiText(db, 'plan.decide', DECIDE_SYSTEM.replace('{LANG}', ctx.language || 'en'), JSON.stringify(data), DecideSchema, null, 3500);
   if (!r.data) return { mode: codeMode, results: both, explanation: null, outcome: r.outcome };
 
   const mode = r.data.mode;

@@ -91,6 +91,9 @@ async function callGroq(system: string, user: string, signal: AbortSignal): Prom
       ],
       response_format: { type: 'json_object' },
       max_tokens: 1500,
+      // gpt-oss "thinks" before answering; at the default effort the thinking can use up max_tokens
+      // (Groq then rejects the answer as broken JSON) and the free tier's 8,000 tokens a minute.
+      ...(groqModel().startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
     }),
     signal,
   });

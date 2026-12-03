@@ -157,6 +157,27 @@ describe('custody events are append-only', () => {
     await expect(db.query(`update custody_events set type = 'x' where id = $1`, [e.rows[0].id])).rejects.toThrow(/append_only/);
     await expect(db.query(`delete from custody_events where id = $1`, [e.rows[0].id])).rejects.toThrow(/append_only/);
   });
+
+  it('purge_demo_bookings removes demo bookings only, and only the service role may call it', async () => {
+    const real = await db.query<{ id: string }>(
+      `select b.id from bookings b where exists (select 1 from custody_events e where e.booking_id = b.id) limit 1`,
+    );
+    const id = real.rows[0].id;
+    // Not a demo booking: nothing is deleted, and the timeline stays.
+    await db.query(`update bookings set is_demo = false where id = $1`, [id]);
+    const none = await db.query<{ n: number }>(`select public.purge_demo_bookings(array[$1::uuid]) as n`, [id]);
+    expect(none.rows[0].n).toBe(0);
+    // Signed-in users cannot call it at all.
+    await expect(as(A, `select public.purge_demo_bookings(array['${id}'::uuid])`)).rejects.toThrow(/permission denied/);
+    // A demo booking goes, with its timeline; direct deletes of events are still blocked afterwards.
+    await db.query(`update bookings set is_demo = true where id = $1`, [id]);
+    const one = await db.query<{ n: number }>(`select public.purge_demo_bookings(array[$1::uuid]) as n`, [id]);
+    expect(one.rows[0].n).toBe(1);
+    const left = await db.query<{ c: number }>(`select count(*)::int as c from custody_events where booking_id = $1`, [id]);
+    expect(left.rows[0].c).toBe(0);
+    const e = await db.query<{ id: string }>('select id from custody_events limit 1');
+    if (e.rows[0]) await expect(db.query(`delete from custody_events where id = $1`, [e.rows[0].id])).rejects.toThrow(/append_only/);
+  });
 });
 
 describe('row level security', () => {

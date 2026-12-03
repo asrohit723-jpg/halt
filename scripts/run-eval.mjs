@@ -47,12 +47,14 @@ for (const c of cases) {
     time: localHHMM(p.departure_at, tz) === c.expected.time,
     transport: p.transport === c.expected.transport,
     bags: p.bags === c.expected.bags,
-    stops: c.expected.stops.every((s) => p.stops.some((x) => norm(x.name).includes(norm(s).slice(0, 5)))),
+    // An expected stop may list alternative names: "Mylapore|Kapaleeshwar" (the Mylapore temple's own name).
+    stops: c.expected.stops.every((s) => s.split('|').some((alt) => p.stops.some((x) => norm(x.name).includes(norm(alt).slice(0, 5))))),
   };
   const ok = Object.values(checks).every(Boolean);
   if (ok) pass++;
-  rows.push([c.id, ok ? 'pass' : 'FAIL', ok ? `${data.ai.understand}` : Object.entries(checks).filter(([, v]) => !v).map(([k]) => k).join(','), ms]);
-  await new Promise((r) => setTimeout(r, 6500)); // stay under the plan rate limit (10/min)
+  rows.push([c.id, ok ? 'pass' : 'FAIL', `${ok ? '' : Object.entries(checks).filter(([, v]) => !v).map(([k]) => k).join(',') + ' · '}${data.ai.understand} / ${data.ai.decide}`, ms]);
+  // Stay under the plan rate limit (10/min). On Groq's free tier (8,000 tokens/min) use EVAL_GAP_MS=20000.
+  await new Promise((r) => setTimeout(r, Number(process.env.EVAL_GAP_MS) || 6500));
 }
 console.table(rows.map(([id, result, note, ms]) => ({ id, result, note, ms })));
 console.log(`\nPass rate: ${pass}/${cases.length} (${Math.round((pass / cases.length) * 100)}%)`);

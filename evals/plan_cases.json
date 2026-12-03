@@ -2,7 +2,7 @@
   {
     "id": "en-demo",
     "sentence": "2 bags, flight from Chennai airport at 9 PM, visiting Mylapore temple then Marina beach",
-    "expected": { "departure": "Chennai Airport", "time": "21:00", "transport": "domestic_flight", "bags": 2, "stops": ["Mylapore", "Marina"] }
+    "expected": { "departure": "Chennai Airport", "time": "21:00", "transport": "domestic_flight", "bags": 2, "stops": ["Mylapore|Kapaleeshwar", "Marina"] }
   },
   {
     "id": "de-demo",

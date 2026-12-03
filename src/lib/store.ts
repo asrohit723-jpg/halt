@@ -1,0 +1,42 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+export type Mode = 'traveller' | 'host';
+
+export interface PlanDraft {
+  sentence: string;
+  plan: any | null; // last plan response from the `plan` function
+  mode: 'near_departure' | 'near_last_stop' | null;
+}
+
+interface AppState {
+  mode: Mode;
+  setMode: (m: Mode) => void;
+  language: string | null;
+  setLanguage: (l: string | null) => void;
+  displayCurrency: string | null;
+  setDisplayCurrency: (c: string | null) => void;
+  draft: PlanDraft;
+  setDraft: (d: Partial<PlanDraft>) => void;
+}
+
+export const useApp = create<AppState>()(
+  persist(
+    (set) => ({
+      mode: 'traveller',
+      setMode: (mode) => set({ mode }),
+      language: null,
+      setLanguage: (language) => set({ language }),
+      displayCurrency: null,
+      setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
+      draft: { sentence: '', plan: null, mode: null },
+      setDraft: (d) => set((s) => ({ draft: { ...s.draft, ...d } })),
+    }),
+    {
+      name: 'halt-app',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ mode: s.mode, language: s.language, displayCurrency: s.displayCurrency }),
+    },
+  ),
+);

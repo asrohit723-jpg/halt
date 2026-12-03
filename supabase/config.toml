@@ -3,10 +3,10 @@ project_id = "halt"
 
 [auth]
 site_url = "http://localhost:8081"
-enable_signup = true
+enabled = true
 
 [auth.email]
-enable_signup = true
+enabled = true
 # Off so a judge can sign up in ten seconds.
 enable_confirmations = false
 

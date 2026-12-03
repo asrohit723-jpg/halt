@@ -5,6 +5,9 @@ import { serviceClient } from '../_shared/db.ts';
 import { addEvent, cancelHold, getMarket, transition } from '../_shared/booking.ts';
 import { BUCKET } from '../_shared/photos.ts';
 
+// Supabase Edge Runtime global: keeps the worker alive until the promise settles.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
 const db = serviceClient();
 const iso = (t: number) => new Date(t).toISOString();
 
@@ -140,6 +143,12 @@ Deno.serve(async (req) => {
     if (!data.user) return json({ error: 'unauthorized' }, 401);
     const { data: ok } = await db.rpc('rate_hit', { p_bucket: 'scheduler', p_limit: 1, p_window_seconds: 60 });
     if (!ok) return json({ skipped: true });
+  }
+  // pg_cron's HTTP call gives up after 5 s, and a cold start alone can take that long. So for cron we
+  // answer at once and finish the work in the background; signed-in clients still wait for the result.
+  if (viaCron && typeof EdgeRuntime !== 'undefined') {
+    EdgeRuntime.waitUntil(run().catch((e) => console.error('scheduler', (e as Error).message)));
+    return json({ accepted: true }, 202);
   }
   try {
     return json(await run());

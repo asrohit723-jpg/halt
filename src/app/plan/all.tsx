@@ -5,6 +5,7 @@ import Map from '@/components/Map';
 import SpotCard from '@/components/SpotCard';
 import { EmptyState, Screen } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
+import { time } from '@/lib/format';
 import type { PlanResult } from '@/lib/planner';
 import { useApp } from '@/lib/store';
 
@@ -40,7 +41,13 @@ export default function AllNearby() {
           />
         ))
       ) : (
-        <EmptyState text={t('results.none')} />
+        <EmptyState
+          text={
+            plan.empty_reason === 'too_late'
+              ? t('results.tooLate', { time: time(plan.parsed.departure_at, plan.market.timezone), place: ctx.departure })
+              : t('results.none')
+          }
+        />
       )}
     </Screen>
   );

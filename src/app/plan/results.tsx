@@ -68,8 +68,12 @@ export default function Results() {
     );
   }
 
+  const tooLate = plan.empty_reason === 'too_late';
   const explanation =
     mode === plan.mode && plan.explanation ? plan.explanation : t(`results.${mode}`, { departure: ctx.departure, stop: ctx.lastStop ?? ctx.departure });
+  const noneText = tooLate
+    ? t('results.tooLate', { time: time(plan.parsed.departure_at, plan.market.timezone), place: ctx.departure })
+    : t('results.none');
 
   function reserve(c: SpotCardData) {
     setDraft({ selected: c, collectOverride: null });
@@ -87,10 +91,14 @@ export default function Results() {
       {planner.busy ? <ProgressLine text={t('home.finding')} /> : null}
       {planner.error ? <ErrorState error={planner.error} /> : null}
 
-      <Row style={{ alignItems: 'flex-start', gap: space.md, marginBottom: space.lg }}>
-        <Ionicons name="sparkles" size={20} color={colors.accent} style={{ marginTop: 2 }} />
-        <Text style={[type.body, { flex: 1, fontWeight: '500' }]}>{explanation}</Text>
-      </Row>
+      {tooLate ? (
+        <Banner text={noneText} tone="warning" />
+      ) : (
+        <Row style={{ alignItems: 'flex-start', gap: space.md, marginBottom: space.lg }}>
+          <Ionicons name="sparkles" size={20} color={colors.accent} style={{ marginTop: 2 }} />
+          <Text style={[type.body, { flex: 1, fontWeight: '500' }]}>{explanation}</Text>
+        </Row>
+      )}
 
       {plan.last_stop ? (
         <View style={{ flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.pill, padding: 4, marginBottom: space.lg }}>
@@ -132,8 +140,8 @@ export default function Results() {
             />
           </View>
         ))
-      ) : (
-        <EmptyState text={t('results.none')} />
+      ) : tooLate ? null : (
+        <EmptyState text={noneText} />
       )}
       <LinkText title={t('results.seeAll')} onPress={() => router.push('/plan/all')} />
     </Screen>

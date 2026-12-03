@@ -117,6 +117,7 @@ const de: DeepPartial<Dict> = {
     seeAll: 'Alle in der Nähe',
     allTitle: 'Alle Spots in der Nähe',
     none: 'Kein Spot ist lange genug offen und hat Platz. Probiere eine frühere Abholzeit oder weniger Taschen.',
+    tooLate: 'Für deine Abfahrt um {{time}} ab {{place}} ist es zu spät, Taschen abzugeben: Es bliebe keine Zeit, sie abzuholen und rechtzeitig dort zu sein. Versuch eine spätere Abfahrt.',
     openUntil: 'Geöffnet bis {{time}}',
     open247: 'Rund um die Uhr geöffnet',
     rating: '★ {{rating}} ({{count}})',

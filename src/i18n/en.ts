@@ -113,6 +113,7 @@ const en = {
     seeAll: 'See all nearby',
     allTitle: 'All nearby spots',
     none: 'No spot is open long enough with free space. Try an earlier collect time or fewer bags.',
+    tooLate: "It's too late to store bags before your {{time}} departure from {{place}}: there wouldn't be time to collect them and get there. Try a later departure.",
     openUntil: 'Open until {{time}}',
     open247: 'Open 24/7',
     rating: '★ {{rating}} ({{count}})',

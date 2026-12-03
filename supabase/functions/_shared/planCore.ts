@@ -118,6 +118,9 @@ export async function locate(text: string, bias?: LatLng) {
   return geocode(text, bias);
 }
 
+/** A stay shorter than this is not worth offering. */
+const MIN_STAY_MS = 15 * 60_000;
+
 export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
   const mk = marketFor(inp.departure);
   const market: Market = await getMarket(db, mk.code);
@@ -134,7 +137,7 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
   const spots = (await spotsForFilter(db, { bbox: union, market: market.code }, inp.dropAt, inp.departureAt)).filter(
     (s) => !(inp.excludeSpotIds ?? []).includes(s.id),
   );
-  if (!spots.length) return { market, cards: [] as SpotCard[], nearby: [] as SpotCard[], lastStop, lastToDep: null as number | null };
+  if (!spots.length) return { market, cards: [] as SpotCard[], nearby: [] as SpotCard[], lastStop, lastToDep: null as number | null, tooLate: false };
 
   const coords = spots.map((s) => ({ lat: s.raw.lat_approx, lng: s.raw.lng_approx }));
   const [toDep, fromLast, lastToDepArr] = await Promise.all([
@@ -167,7 +170,7 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
         const cb = computeCollectBy(inp.departureAt, inp.transport, toDep[i], market.transport_buffers, market.safety_margin_min);
         let collectBy = cb.collectBy;
         if (inp.collectByOverride && inp.collectByOverride < collectBy) collectBy = inp.collectByOverride;
-        if (collectBy <= inp.dropAt + 15 * 60_000) return null;
+        if (collectBy <= inp.dropAt + MIN_STAY_MS) return null;
         const f = hardFilter(s, inp.bags, inp.dropAt, collectBy, slack, inp.excludeBookingId);
         if (!f.ok && !(includeClosingEarly && f.reason === 'closes_before_pickup')) return null;
         const st = tagStats.get(s.id) ?? { n: 0, pen: 0, careful: 0 };
@@ -209,7 +212,15 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
   let cards = build(60);
   if (!cards.length) cards = build(30); // relax to 30 min and warn
   const nearby = build(0, true);
-  return { market, cards, nearby, lastStop, lastToDep };
+  // True when every nearby spot was dropped only because there is no time left between drop-off and collect-by.
+  const tooLate =
+    !cards.length &&
+    spots.every((_, i) => {
+      let cb = computeCollectBy(inp.departureAt, inp.transport, toDep[i], market.transport_buffers, market.safety_margin_min).collectBy;
+      if (inp.collectByOverride && inp.collectByOverride < cb) cb = inp.collectByOverride;
+      return cb <= inp.dropAt + MIN_STAY_MS;
+    });
+  return { market, cards, nearby, lastStop, lastToDep, tooLate };
 }
 
 // ------------------------------------------------------------------ step 5: decide

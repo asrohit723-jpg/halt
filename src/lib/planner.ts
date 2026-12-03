@@ -68,6 +68,8 @@ export interface PlanResult {
   explanation: string | null;
   last_stop: { name: string } | null;
   relaxed: boolean;
+  /** Set when there are no results: 'too_late' = no time left to store bags before the departure. Missing on older cached plans. */
+  empty_reason?: 'too_late' | 'none' | null;
   results: { near_departure: SpotCardData[]; near_last_stop: SpotCardData[] };
   all: SpotCardData[];
   ai: { understand: string; decide: string; maps: string };

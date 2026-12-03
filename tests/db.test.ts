@@ -36,6 +36,9 @@ beforeAll(async () => {
     grant usage on schema auth to anon, authenticated, service_role;
     grant usage on schema public to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated, service_role;
+    -- Like Supabase: pgcrypto lives in the extensions schema, not public.
+    create schema extensions;
+    create extension pgcrypto with schema extensions;
   `);
   for (const f of readdirSync(MIG).sort()) {
     let sql = readFileSync(join(MIG, f), 'utf8');

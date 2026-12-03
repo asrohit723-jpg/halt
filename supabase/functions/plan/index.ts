@@ -117,7 +117,7 @@ Deno.serve(
     const collectByOverride = f.collect_by ? Date.parse(f.collect_by) : null;
 
     // 3-4. Collect-by and candidates (hard filters in code)
-    const { market: m, cards, nearby, lastStop, lastToDep } = await buildCandidates(db, {
+    const { market: m, cards, nearby, lastStop, lastToDep, tooLate } = await buildCandidates(db, {
       departure, departureAt, rolledTomorrow: rolled, transport, bags, stops, dropAt, collectByOverride, language,
     });
 
@@ -167,6 +167,8 @@ Deno.serve(
       explanation: d.explanation,
       last_stop: lastStop ? { name: lastStop.name } : null,
       relaxed: cards.some((c) => c.relaxed),
+      // Why there are no results, so the app can say something more useful than "nothing found".
+      empty_reason: cards.length ? null : tooLate ? 'too_late' : 'none',
       results: {
         near_departure: d.results.near_departure.slice(0, 3).map(withUrl),
         near_last_stop: d.results.near_last_stop.slice(0, 3).map(withUrl),

@@ -1,16 +1,149 @@
+// My spot: hours, "Closed today", capacity, offer, photos. Closing or shortening hours while bags are
+// inside or bookings are arriving asks for a handover time or to move the arriving bookings.
+import { useEffect, useRef, useState } from 'react';
+import { Switch, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Screen, Title } from '@/components/ui';
+import HoursEditor, { type HoursValue } from '@/components/HoursEditor';
+import TimePicker from '@/components/TimePicker';
+import { Banner, Body, Button, Card, ErrorState, Field, H2, Row, Screen, SkeletonList, Small, Stepper, Title } from '@/components/ui';
+import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { time } from '@/lib/format';
 import { switchMode } from '@/lib/mode';
+import { takePhoto } from '@/lib/photo';
+import { useHostSpot } from '@/lib/queries';
+import { localDateString } from '@shared/ranking.ts';
+import { radius, space } from '@/lib/theme';
 
 export default function MySpot() {
   const { t } = useTranslation();
   const { session } = useAuth();
+  const q = useHostSpot();
+  const qc = useQueryClient();
+  const spot = q.data?.spot;
+  const [hours, setHours] = useState<HoursValue | null>(null);
+  const [capacity, setCapacity] = useState(10);
+  const [offer, setOffer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; tone: 'success' | 'danger' | 'warning' } | null>(null);
+  const [conflict, setConflict] = useState<{ patch: Record<string, unknown>; bags: number; bookings: number } | null>(null);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const rid = useRef(newRequestId());
+
+  useEffect(() => {
+    if (!spot) return;
+    setHours({ is24h: spot.is_24h, hours: (spot.spot_hours ?? []).map((h: any) => ({ weekday: h.weekday, opens: h.opens.slice(0, 5), closes: h.closes.slice(0, 5) })) });
+    setCapacity(spot.capacity);
+    setOffer(spot.offer_text ?? '');
+  }, [spot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save(patch: Record<string, unknown>) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await callFn('spot_upsert', { spot_id: spot.id, ...patch }, { requestId: rid.current });
+      rid.current = newRequestId();
+      setConflict(null);
+      setMsg({ text: t('host.saved'), tone: 'success' });
+      await q.refetch();
+      qc.invalidateQueries({ queryKey: ['host'] });
+    } catch (e: any) {
+      rid.current = newRequestId();
+      if (e.code === 'active_bookings' || e.code === 'cant_close') {
+        setConflict({ patch, bags: e.details?.bags_inside ?? 0, bookings: e.details?.bookings_arriving ?? 0 });
+      } else setMsg({ text: e.message, tone: 'danger' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (q.isLoading) return <Screen><SkeletonList /></Screen>;
+  if (q.error) return <Screen><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if (!spot || !hours) {
+    return (
+      <Screen>
+        <Title>{t('tabs.mySpot')}</Title>
+        <Button title={t('host.switchToTraveller')} variant="secondary" onPress={() => switchMode(session?.user.id, 'traveller')} />
+      </Screen>
+    );
+  }
+  const today = localDateString(Date.now(), spot.timezone);
+  const closedToday = spot.closed_today_date === today;
+  const urls = q.data?.urls ?? {};
+
   return (
     <Screen>
-      <Title>{t('tabs.mySpot')}</Title>
-      <Button title={t('host.switchToTraveller')} variant="secondary" onPress={() => switchMode(session?.user.id, 'traveller')} />
+      <Title>{spot.name}</Title>
+      {spot.status === 'pending' ? <Banner tone="warning" text={t('host.pendingShort')} /> : null}
+      {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
+
+      {conflict ? (
+        <Card style={{ borderWidth: 2 }}>
+          <Body style={{ fontWeight: '700' }}>{t('host.activeWarning', { bags: conflict.bags, bookings: conflict.bookings })}</Body>
+          <Button title={t('host.stayOpen', { time: '…' })} onPress={() => setHandoverOpen(true)} />
+          {conflict.bookings > 0 ? <Button title={t('host.moveThem')} variant="secondary" onPress={() => save({ ...conflict.patch, move_bookings: true })} /> : null}
+          {conflict.bags > 0 ? <Small>{t('host.cantClose')}</Small> : null}
+          <Button title={t('common.cancel')} variant="ghost" onPress={() => setConflict(null)} />
+        </Card>
+      ) : null}
+
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Body style={{ fontWeight: '700' }}>{t('host.closedToday')}</Body>
+          <Switch value={closedToday} disabled={busy} onValueChange={(v) => save({ closed_today: v })} />
+        </Row>
+      </Card>
+
+      <H2>{t('host.hours')}</H2>
+      <HoursEditor value={hours} onChange={setHours} />
+      <Button title={t('common.save')} variant="secondary" loading={busy} onPress={() => save(hours.is24h ? { is_24h: true } : { is_24h: false, hours: hours.hours })} />
+
+      <H2>{t('host.capacity')}</H2>
+      <Row>
+        <Stepper value={capacity} min={1} max={500} onChange={setCapacity} />
+        {capacity !== spot.capacity ? <Button title={t('common.save')} variant="ghost" style={{ flex: 1 }} onPress={() => save({ capacity })} /> : null}
+      </Row>
+
+      <H2>{t('host.offer')}</H2>
+      <Field value={offer} onChangeText={setOffer} maxLength={80} placeholder="10% off coffee for Halt guests" />
+      {offer !== (spot.offer_text ?? '') ? <Button title={t('common.save')} variant="secondary" onPress={() => save({ offer_text: offer.trim() || null })} /> : null}
+
+      <H2>{t('host.photos')}</H2>
+      <Row>
+        {[
+          ['storefront_photo', t('host.storefront'), spot.storefront_photo ? urls[spot.storefront_photo] : null] as const,
+          ['storage_photo', t('host.storage'), spot.spot_private?.storage_photo ? urls[spot.spot_private.storage_photo] : null] as const,
+        ].map(([field, label, url]) => (
+          <View key={field} style={{ flex: 1, gap: space.sm }}>
+            <Small>{label}</Small>
+            {url ? <Image source={{ uri: url }} style={{ height: 110, borderRadius: radius.md }} /> : null}
+            <Button
+              title={t('host.takePhoto')}
+              variant="secondary"
+              onPress={async () => {
+                const p = await takePhoto();
+                if (p) save({ [field]: p.b64 });
+              }}
+            />
+          </View>
+        ))}
+      </Row>
+
+      <View style={{ marginTop: space.xl }}>
+        <Button title={t('host.switchToTraveller')} variant="secondary" onPress={() => switchMode(session?.user.id, 'traveller')} />
+      </View>
+
+      <TimePicker
+        visible={handoverOpen}
+        value={new Date(Date.now() + 2 * 3_600_000)}
+        min={new Date()}
+        onClose={() => setHandoverOpen(false)}
+        onPick={(d) => conflict && save({ ...conflict.patch, handover_until: d.toISOString() })}
+      />
+      <Small style={{ marginTop: space.md }}>{time(Date.now(), spot.timezone)} · {spot.timezone}</Small>
     </Screen>
   );
 }

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { callFn } from './api';
 import { useAuth } from './auth';
-import { supabase } from './supabase';
+import { isConfigured, supabase } from './supabase';
 
 export function useCredits() {
   const { session } = useAuth();
@@ -12,6 +13,184 @@ export function useCredits() {
       const { data, error } = await supabase.from('credit_balances').select('currency, amount');
       if (error) throw error;
       return (data ?? []) as { currency: string; amount: number }[];
+    },
+  });
+}
+
+export const BOOKING_SELECT =
+  '*, spots!bookings_spot_id_fkey(id, name, type, timezone, lat_approx, lng_approx, landmark, offer_text, is_24h, owner_id, market_code), bags(id, position, tag_code, description, checked_in_at, released_at, amount, ai_check)';
+
+export interface Booking {
+  id: string;
+  traveller_id: string | null;
+  traveller_first_name: string | null;
+  spot_id: string;
+  market_code: string;
+  booking_code: string;
+  bag_count: number;
+  drop_at: string;
+  drop_window_until: string | null;
+  collect_by: string;
+  departure_at: string | null;
+  transport_type: string | null;
+  closes_at_snapshot: string | null;
+  handover_until: string | null;
+  status: string;
+  host_response: string;
+  checked_in_at: string | null;
+  checkin_completed_at: string | null;
+  released_at: string | null;
+  hold_amount: number;
+  final_amount: number | null;
+  currency: string;
+  credits_used: number;
+  collector_name: string | null;
+  late_eta: string | null;
+  host_wait_until: string | null;
+  host_wait_reply: string | null;
+  pending_bag_count: number | null;
+  flagged: boolean;
+  flag_reason: string | null;
+  manual_release: boolean;
+  created_at: string;
+  spots: {
+    id: string;
+    name: string;
+    type: string;
+    timezone: string;
+    lat_approx: number;
+    lng_approx: number;
+    landmark: string | null;
+    offer_text: string | null;
+    is_24h: boolean;
+    owner_id: string | null;
+    market_code: string;
+  };
+  bags: {
+    id: string;
+    position: number;
+    tag_code: string;
+    description: string | null;
+    checked_in_at: string;
+    released_at: string | null;
+    amount: number | null;
+    ai_check: any;
+  }[];
+}
+
+/** Opportunistic scheduler run (covers projects without pg_cron). Throttled server-side. */
+let lastTick = 0;
+export function tickScheduler() {
+  if (!isConfigured || Date.now() - lastTick < 60_000) return;
+  lastTick = Date.now();
+  supabase.functions.invoke('scheduler', { body: {} }).catch(() => {});
+}
+
+export function useMyBookings() {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['bookings', 'mine', session?.user.id],
+    enabled: !!session,
+    queryFn: async () => {
+      tickScheduler();
+      const { data, error } = await supabase
+        .from('bookings')
+        .select(BOOKING_SELECT)
+        .eq('traveller_id', session!.user.id)
+        .neq('status', 'pending_payment')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return (data ?? []) as unknown as Booking[];
+    },
+  });
+}
+
+export function useBooking(id: string | undefined) {
+  return useQuery({
+    queryKey: ['booking', id],
+    enabled: !!id,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      tickScheduler();
+      const { data, error } = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', id!).single();
+      if (error) throw error;
+      return data as unknown as Booking;
+    },
+  });
+}
+
+export function useBookingExtras(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ['booking', id, 'extras'],
+    enabled: !!id && enabled,
+    queryFn: async () => {
+      const [ev, priv, addr, pay] = await Promise.all([
+        supabase.from('custody_events').select('id, type, detail, created_at, bag_id').eq('booking_id', id!).order('created_at'),
+        supabase.from('booking_private').select('plan_context').eq('booking_id', id!).maybeSingle(),
+        supabase.from('bookings').select('spot_id').eq('id', id!).single().then(async (r) => {
+          if (!r.data) return null;
+          const p = await supabase.from('spot_private').select('address, lat, lng, phone').eq('spot_id', r.data.spot_id).maybeSingle();
+          return p.data;
+        }),
+        supabase.from('payments').select('kind, status, held_amount, captured_amount, currency').eq('booking_id', id!),
+      ]);
+      return {
+        events: (ev.data ?? []) as { id: string; type: string; detail: any; created_at: string; bag_id: string | null }[],
+        plan: (priv.data?.plan_context ?? {}) as any,
+        address: addr as { address: string; lat: number; lng: number; phone: string } | null,
+        payments: (pay.data ?? []) as any[],
+      };
+    },
+  });
+}
+
+export function useQr(bookingId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['qr', bookingId],
+    enabled: !!bookingId && enabled,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    queryFn: () => callFn<{ qr: string; booking_code: string }>('booking_qr', { booking_id: bookingId }, { mutating: false }),
+  });
+}
+
+export function useMarkets() {
+  return useQuery({
+    queryKey: ['markets'],
+    staleTime: 3_600_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('markets').select('*');
+      if (error) throw error;
+      return data as any[];
+    },
+  });
+}
+
+export function useHostSpot() {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['host', 'spot', session?.user.id],
+    enabled: !!session,
+    queryFn: () => callFn<{ spot: any; urls: Record<string, string> }>('my_spot', {}, { mutating: false }),
+  });
+}
+
+export function useHostBookings(spotId: string | undefined) {
+  return useQuery({
+    queryKey: ['host', 'bookings', spotId],
+    enabled: !!spotId,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      tickScheduler();
+      const { data, error } = await supabase
+        .from('bookings')
+        .select(BOOKING_SELECT)
+        .eq('spot_id', spotId!)
+        .in('status', ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay'])
+        .order('drop_at');
+      if (error) throw error;
+      return (data ?? []) as unknown as Booking[];
     },
   });
 }

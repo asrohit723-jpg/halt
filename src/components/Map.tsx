@@ -1,0 +1,45 @@
+// Native map: Apple Maps on iOS (react-native-maps, no key needed in Expo Go);
+// Leaflet + OpenStreetMap in a WebView on Android, so no Google key is required.
+import { Platform, View } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+import { WebView } from 'react-native-webview';
+
+import { colors, radius } from '@/lib/theme';
+import { leafletHtml, PIN_COLORS, type MapProps } from './mapTypes';
+
+export type { MapPoint } from './mapTypes';
+
+export default function Map({ points, height = 220, onSelect }: MapProps) {
+  if (!points.length) return null;
+  const box = { height, borderRadius: radius.lg, overflow: 'hidden' as const, borderWidth: 1, borderColor: colors.border, marginBottom: 12 };
+  if (Platform.OS === 'android') {
+    return (
+      <View style={box}>
+        <WebView originWhitelist={['*']} source={{ html: leafletHtml(points) }} onMessage={(e) => onSelect?.(e.nativeEvent.data)} />
+      </View>
+    );
+  }
+  const lats = points.map((p) => p.lat);
+  const lngs = points.map((p) => p.lng);
+  const region = {
+    latitude: (Math.min(...lats) + Math.max(...lats)) / 2,
+    longitude: (Math.min(...lngs) + Math.max(...lngs)) / 2,
+    latitudeDelta: Math.max(0.01, (Math.max(...lats) - Math.min(...lats)) * 1.5),
+    longitudeDelta: Math.max(0.01, (Math.max(...lngs) - Math.min(...lngs)) * 1.5),
+  };
+  return (
+    <View style={box}>
+      <MapView style={{ flex: 1 }} initialRegion={region}>
+        {points.map((p) => (
+          <Marker
+            key={`${p.kind}-${p.id}`}
+            coordinate={{ latitude: p.lat, longitude: p.lng }}
+            title={p.label}
+            pinColor={PIN_COLORS[p.kind]}
+            onPress={() => onSelect?.(p.id)}
+          />
+        ))}
+      </MapView>
+    </View>
+  );
+}

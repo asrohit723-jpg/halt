@@ -68,6 +68,8 @@ const en = {
     breakdown: '{{departure}} departure − {{buffer}} check-in − {{travel}} to {{place}} − {{margin}} margin',
     collectLaterWarning: 'This is later than the safe time. You might miss your departure.',
     activeBooking: 'Your booking',
+    askWhere: 'Where are you leaving from, and when? Add it to your sentence.',
+    askWhen: 'When do you leave? Add the time to your sentence.',
   },
   transport: {
     domestic_flight: 'domestic flight',
@@ -97,6 +99,13 @@ const en = {
     fromAnchor: '{{min}} min from {{place}}',
     approxPin: 'Pins are approximate until you book.',
     relaxed: 'Few spots stay open long after your collect time. Plan a little extra room.',
+  },
+  spotType: {
+    cafe: 'Café',
+    restaurant: 'Restaurant',
+    hotel: 'Hotel',
+    shop: 'Shop',
+    other: 'Other',
   },
   reason: {
     open_late: 'Open till {{time}}',
@@ -151,6 +160,8 @@ const en = {
     cancelConfirm: 'Cancel this booking? The hold on your card is released.',
     runningPrice: 'So far: {{price}}',
     closesAt: 'Spot closes at {{time}}',
+    closesLabel: 'Spot closes',
+    runningLabel: 'So far',
     nextPickup: 'Next pickup: {{time}}',
     overnight: 'The spot is closed. Your bags stay secured until it opens.',
     replanTrip: 'Re-plan my trip',

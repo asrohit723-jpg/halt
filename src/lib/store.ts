@@ -8,6 +8,8 @@ export interface PlanDraft {
   sentence: string;
   plan: any | null; // last plan response from the `plan` function
   mode: 'near_departure' | 'near_last_stop' | null;
+  selected?: any | null; // the spot card chosen for Reserve
+  collectOverride?: number | null; // "Collect by X instead" from the spot page
 }
 
 interface AppState {

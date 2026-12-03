@@ -138,7 +138,7 @@ Safety rules stay in code: the AI chooses among candidates that already passed t
 ## Tests
 
 ```bash
-npm test                 # 38 tests: pricing, collect-by, hours (midnight spill), slots, QR signing, pickup codes,
+npm test                 # 42 tests (incl. i18n completeness): pricing, collect-by, hours (midnight spill), slots, QR signing, pickup codes,
                          # state machine, ranking, webhook ordering, parser, and DB tests (RLS, transitions,
                          # append-only custody, atomic reservation, duplicate Stripe events) on the real migrations
 npm run typecheck        # app

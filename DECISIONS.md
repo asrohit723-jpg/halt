@@ -28,3 +28,33 @@ Choices made where the PRD left room, in build order. Each one keeps the demo sc
 - **Seed users** are created with the Supabase Admin API (`scripts/seed.mjs`), not raw SQL into `auth.users`. Seeded reviews each have a past released booking so the Featured rule is computed honestly.
 - **Tag codes** are generated from a fixed PRNG seed (`scripts/tags.mjs`), so `scripts/print-tags.html` always matches the seeded `tags` table.
 - **DB tests** run the real migrations in PGlite (WASM Postgres) with a stand-in `auth` schema, because Docker is not available on the build machine.
+
+## Backend
+
+- **Stripe SDK** `npm:stripe@23.2.0` (API `2026-11-18`) with the fetch HTTP client and SubtleCrypto provider in Deno. Checkout uses `payment_intent_data.capture_method = 'manual'` and `setup_future_usage = 'off_session'`; names checked against the SDK's type definitions.
+- **Checkout session expiry** is 31 minutes (Stripe's minimum is 30). The booking's own 10-minute `pending_payment` window is enforced by the scheduler, which expires the session and the booking; a payment that completes later is cancelled by the webhook.
+- **Rejected bookings keep their hold** for 30 minutes so "Move my booking here" needs no second payment; after that the scheduler cancels the hold.
+- **Pickup codes are not request-logged.** `issue_pickup_code` runs without a stored `request_id` response so the plaintext never lands in the database; retries just issue a new code (rate-limited).
+- **Release verification window:** a correct pickup code or a logged ID check opens a 30-minute window (`bookings.release_verified_until`) in which bags can be released one by one.
+- **AI models:** default `GEMINI_MODEL=gemini-3.5-flash-lite` (stable, free tier, accepts images, `thinkingLevel: minimal`), default `GROQ_MODEL=openai/gpt-oss-20b` (production, JSON mode). Both overridable by env. If Gemini rejects the JSON schema the call is retried in plain JSON mode; zod validates either way.
+- **Gazetteer before geocoding:** well-known demo landmarks (Chennai airport, Central, Egmore, Koyambedu, Marina, Kapaleeshwarar/Mylapore, T Nagar, Santhome, King's Cross, Victoria, Heathrow, British Museum) resolve from a built-in table with real coordinates, so the demo never depends on a geocoder. Everything else goes to Google Geocoding (if keyed) or Photon.
+- **Maps provider:** OpenStreetMap is used until Google keys are supplied (none were at build time). Server: Photon + straight-line × 1.4 at 20 km/h. App: Apple Maps on iOS, Leaflet in a WebView on Android (no Google key needed for the APK), react-leaflet on web, Photon autocomplete. Switching to Google is setting `GOOGLE_MAPS_KEY_SERVER` / `EXPO_PUBLIC_GOOGLE_MAPS_KEY_APP`.
+- **Time zone of relative times:** the AI returns local wall-clock times ("21:00", "today/tomorrow", or minutes from now); the server resolves them in the departure market's time zone after geocoding.
+- **Plan cache key** includes the normalised sentence, the corrected fields, the language, a rounded origin and the current hour; the raw sentence is never stored, only its hash and the parsed result.
+- **Ranking:** score = minutes from the anchor (detour for "near last stop", travel to departure otherwise) + 6 per rating point below 5 + 40 × share of reviews with a penalty tag + a tiny price weight − 25 for 24/7 spots after 10 PM + 10 if the spot closes within 2 hours of collect-by. Featured only breaks ties.
+- **Manual pick warning threshold:** the PRD's rule ("closes before collect-by + 30 min") would not show the banner in its own demo example (collect 5:40 PM, closes 7 PM). The app warns when a spot closes less than **90 minutes** after collect-by, and disables Reserve (offering "Collect by X instead") when it closes less than 30 minutes after.
+- **"See all nearby"** lists every spot open at drop-off with free slots, including those that close too early (so the warning can be shown), sorted by distance to the anchor.
+- **Scheduler without pg_cron:** the app calls `scheduler` (throttled to once a minute server-side) whenever bookings are read, per the PRD's fallback rule.
+- **Overstay billing** uses the per-24-hour cap for every day in storage; the 7-day billing limit in POLICIES.md is applied manually by the Halt team (refund runbook), not in code.
+
+## App
+
+- **Host location pin:** set from GPS or by searching an address; dragging the pin was skipped (time) — the search covers the same need.
+- **Payout statuses** show as chips (On hold / Available / Paid).
+- **Collector sharing (P1)** is built: `set_collector` and the host sees the name.
+- **Stripe Connect (P1)** is not built; host earnings stay in the in-app ledger.
+- **Captcha (P1)**, **remote push (P2)** and **data export (P2)** are not built.
+
+## Not verified at build time (needs the owner's keys)
+
+- No Supabase, Stripe, Gemini, Groq or Google keys were supplied, so the functions were type-checked with Deno and the SQL tested in PGlite, but nothing has run against a live project yet. Manual capture in INR, Billing meters in the sandbox and the AI eval pass rate must be confirmed once keys are in place.

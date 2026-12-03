@@ -4,6 +4,7 @@ import { corsHeaders } from '../_shared/http.ts';
 import { serviceClient } from '../_shared/db.ts';
 import { addEvent, cancelHold, transition } from '../_shared/booking.ts';
 import { cryptoProvider, stripe, type Stripe } from '../_shared/stripe.ts';
+import { onHoldAuthorised } from '../_shared/logic/webhook.ts';
 
 const db = serviceClient();
 
@@ -16,11 +17,12 @@ async function authorised(bookingId: string, pi: Stripe.PaymentIntent) {
     .eq('kind', 'hold');
   const { data: b } = await db.from('bookings').select('id, status, traveller_id').eq('id', bookingId).maybeSingle();
   if (!b) return;
-  if (b.status === 'pending_payment') {
+  const action = onHoldAuthorised(b.status, pi.status);
+  if (action === 'confirm') {
     await transition(db, b.id, 'reserved');
     await db.from('bookings').update({ expires_at: null }).eq('id', b.id);
     await addEvent(db, b.id, 'paid', b.traveller_id, { held: pi.amount_capturable || pi.amount });
-  } else if (['expired', 'cancelled'].includes(b.status)) {
+  } else if (action === 'cancel_late_payment') {
     // Paid after the 10-minute window: release the hold.
     await stripe().paymentIntents.cancel(pi.id, { cancellation_reason: 'abandoned' }, { idempotencyKey: `halt:${b.id}:cancel_late` }).catch(() => {});
     await db.from('payments').update({ status: 'canceled' }).eq('stripe_payment_intent_id', pi.id);

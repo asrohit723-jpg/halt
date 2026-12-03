@@ -26,6 +26,7 @@ import {
   verifyBookingQr,
 } from '../supabase/functions/_shared/logic/codes.ts';
 import { canTransition } from '../supabase/functions/_shared/logic/stateMachine.ts';
+import { onHoldAuthorised } from '../supabase/functions/_shared/logic/webhook.ts';
 import {
   chooseModeInCode,
   hardFilter,
@@ -227,5 +228,18 @@ describe('filters and ranking', () => {
   it('detects ungrounded numbers in AI sentences', () => {
     expect(sentenceIsGrounded('Drop near Marina beach, 6 min away', ['6'])).toBe(true);
     expect(sentenceIsGrounded('Leave at 7:30', ['6'])).toBe(false);
+  });
+});
+
+describe('stripe webhook ordering', () => {
+  it('confirms once, ignores duplicates and late events, cancels payments after expiry', () => {
+    expect(onHoldAuthorised('pending_payment', 'requires_capture')).toBe('confirm');
+    // the same event delivered twice: the booking is already reserved
+    expect(onHoldAuthorised('reserved', 'requires_capture')).toBe('ignore');
+    // out of order: authorisation arrives after the host accepted or after check-in
+    expect(onHoldAuthorised('confirmed', 'requires_capture')).toBe('ignore');
+    expect(onHoldAuthorised('checked_in', 'requires_capture')).toBe('ignore');
+    expect(onHoldAuthorised('expired', 'requires_capture')).toBe('cancel_late_payment');
+    expect(onHoldAuthorised('pending_payment', 'succeeded')).toBe('ignore');
   });
 });

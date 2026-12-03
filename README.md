@@ -1,0 +1,152 @@
+# Halt
+
+**Pause your bags, not your day.**
+
+Halt is an AI bag concierge. A traveller types one sentence about their day ("2 bags, flight at 9 PM from Chennai airport, visiting Mylapore then Marina beach"). Halt works out when they must collect their bags to make the departure, picks a verified café, restaurant, shop or hotel to hold them, and charges only for the hours used. Hosts with spare space earn per bag and get extra visitors. Every hand-off is recorded: a signed QR code, a numbered tag on each bag, AI-checked photos, and a pickup code that only the traveller's phone shows.
+
+One codebase runs on **iOS**, **Android** and the **web** (Expo SDK 58).
+
+## Architecture in ten lines
+
+1. **App:** Expo + expo-router + TypeScript (`src/`). TanStack Query for server data, Zustand for small local state, i18next (`en`, `de`, `hi`, `ta`).
+2. **Backend:** Supabase — Postgres with Row Level Security on every table, Auth, Storage (private bucket), Realtime, pg_cron.
+3. **All writes go through Edge Functions** (`supabase/functions/*`, Deno). The app can only read what RLS allows.
+4. **Shared logic** (`supabase/functions/_shared/logic`): pricing, collect-by, opening hours with midnight spill, slots, QR signing, pickup codes, state machine, ranking. Used by the functions, the app and the tests.
+5. **Atomic reservation** in one Postgres function (`reserve_booking`) that locks the spot row and re-checks hours and slots.
+6. **State machine** enforced by a trigger on `bookings.status`; `custody_events` is append-only.
+7. **Payments:** Stripe-hosted Checkout with manual capture (hold at booking, exact capture at pickup), webhooks, saved card for overages, credits, Billing meter events.
+8. **AI:** Gemini (text + images) with Groq as text fallback and a code fallback for every AI step; every output validated with zod.
+9. **Maps:** one `maps` module per side. Google when keys exist, otherwise OpenStreetMap (Photon geocoding, straight-line × 1.4 travel time, Leaflet/Apple Maps display).
+10. **Scheduler** (`scheduler` function, every 5 min via pg_cron, or opportunistically from the app) expires holds, completes idle check-ins, clears flags, releases payouts and deletes old photos.
+
+```
+src/app/            screens (traveller tabs, host tabs, booking, reserve, scan, check-in, release, …)
+src/components/     UI kit, map (native / Android WebView / web), cameras, chips, timeline
+src/lib/            Supabase client, API helper (request IDs), queries, planner, formatting, secure storage
+supabase/migrations schema, functions/triggers, RLS, storage
+supabase/functions  29 Edge Functions + _shared modules
+scripts/            seed, eval runner, tag sheet, Realtime RLS test, secret-scanning pre-commit hook
+tests/              Vitest: logic, sentence parser, database (real migrations in PGlite)
+evals/              10 planner sentences in en/de/fr/hi/ta
+```
+
+## Setup
+
+You need: Node 20+, a free Supabase project, a Stripe **sandbox**, a Google AI Studio key (Gemini), a Groq key, optionally Google Maps keys, and a free Expo account.
+
+```bash
+npm install
+cp .env.example .env    # fill in the values (never commit .env)
+```
+
+### 1. Supabase
+
+1. Create a project. In **Authentication → Providers → Email**, turn **Confirm email off**.
+2. Link and push the schema (the CLI runs via npx; no Docker needed for a remote push):
+   ```bash
+   npx supabase link --project-ref <PROJECT_REF>
+   npx supabase db push
+   ```
+3. Set the function secrets (values from your `.env`):
+   ```bash
+   npx supabase secrets set STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... GEMINI_API_KEY=... GEMINI_MODEL=gemini-3.5-flash-lite GROQ_API_KEY=... GROQ_MODEL=openai/gpt-oss-20b QR_SIGNING_SECRET=... CODE_PEPPER=... CRON_SECRET=... WEB_URL=https://<your-web-build>
+   ```
+   Generate the random secrets with `openssl rand -hex 32`. Add `GOOGLE_MAPS_KEY_SERVER` if you have one.
+4. Deploy the functions:
+   ```bash
+   npx supabase functions deploy
+   ```
+5. Seed markets, demo users, 15 spots, reviews and 200 tags:
+   ```bash
+   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... DEMO_PASSWORD=... npm run seed
+   ```
+6. Schedule the jobs: paste `supabase/cron.sql` into the SQL editor (fill in the project ref and `CRON_SECRET`).
+
+### 2. Stripe (sandbox)
+
+Add a webhook endpoint `https://<PROJECT_REF>.supabase.co/functions/v1/stripe_webhook` with these events: `checkout.session.completed`, `checkout.session.expired`, `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.canceled`, `payment_intent.payment_failed`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`. The bag-hours Billing meter is created automatically on first use.
+
+### 3. Run the app
+
+```bash
+npx expo start            # Expo Go on a phone (use --tunnel if the Wi-Fi blocks it), or press w for web
+```
+
+**iPhone without a paid Apple account (Release build that runs without the laptop):**
+```bash
+npx expo prebuild
+npx expo run:ios --device --configuration Release
+```
+Sign in to Xcode with a free Apple ID; on the iPhone trust the profile under Settings → General → VPN & Device Management. The install lasts 7 days.
+
+**Android APK:** `npx eas-cli@latest build -p android --profile preview`
+
+**Web:** `npx expo export -p web` and deploy `dist/` to EAS Hosting (`npx eas-cli@latest deploy`), Netlify or Vercel (SPA rewrites are included). Set `EXPO_PUBLIC_WEB_URL` and the `WEB_URL` secret to its https URL — Stripe returns there (`/checkout-return`), which redirects back into the app.
+
+Before demo day, open the Supabase dashboard so a paused free project wakes up.
+
+## Running the demo
+
+Demo builds (`EXPO_PUBLIC_DEMO_MODE=true`) show **Demo traveller (Anna)** and **Demo host (Marina Café)** on the sign-in screen. Anna's profile is German with a EUR display currency. Print tags with `npm run tags` and open `scripts/print-tags.html`.
+
+1. Anna types: *"2 Taschen, Inlandsflug ab Flughafen Chennai um 21 Uhr, erst Kapaleeshwarar-Tempel, dann Marina Beach"*.
+2. The chips fill in; **Collect bags by** shows the breakdown. Results pick "near last stop" with Marina Café first.
+3. **See all nearby** → the beach shop that closes at 7 PM shows the warning.
+4. **Reserve → Pay** with `4242 4242 4242 4242`. The Stripe dashboard shows an uncaptured hold.
+5. Host: **Accept** on Today. Anna's card flips to Confirmed.
+6. Host: **Scan** Anna's QR, point the camera at each tagged bag (auto-capture, AI description). Anna's timeline updates live.
+7. On Anna's booking: **Demo: move check-in back 6 hours** → running price ₹298.
+8. Anna: **Show pickup code**. Host scans, types the code, points the camera at both bags (AI compare).
+9. Stripe captures ₹298; host sees "Released. You earned ₹149."
+10. Anna rates and tags "careful"; the café's summary updates.
+
+Second run: Profile → Credits → buy ₹500, book again, host taps **Reject**, Anna taps **Move my booking here**, release, and the receipt shows the credits split.
+
+## How we use AI
+
+AI is the product, not a feature. Three deep jobs and one light one, each with a fallback so the app never fails because the AI did:
+
+| Job | Where | Model | Fallback |
+| --- | --- | --- | --- |
+| Understand the day: departure, time, transport, bags, stops from one sentence in any language; asks one follow-up question if something is missing | `plan` | Gemini, JSON schema | Groq → regex parser in code |
+| Decide: near departure vs. near last stop, top 3 spots, reason codes, one-sentence explanation in the traveller's language | `plan`, `replan` | Gemini | Groq → code ranking |
+| Re-plan by itself when a host rejects, closes or is full, or the traveller is late or extends | `replan`, `host_respond`, `spot_upsert`, `running_late` | Gemini | Groq → code ranking |
+| Check bags: read the tag, describe the bag, refuse photos with people/documents; compare drop-off vs. pickup photos | `check_bag`, `release_bag` | Gemini vision | "AI check unavailable" (never blocks a release) |
+| Summarise reviews in one line, warnings first | `submit_review` | Gemini | Groq → summary from tag counts |
+
+Safety rules stay in code: the AI chooses among candidates that already passed the hard filters (hours, slots, closures), reason lines are built in code from validated reason codes, explanation sentences containing numbers not in the inputs are replaced, and the AI can never set a price, trigger a payment, a release or a database write. Inputs are length-capped, stripped of links and wrapped as data. No names, phone numbers or emails are sent to AI providers; only bag photos are sent. Every AI call is logged to `ai_runs` with latency and outcome.
+
+**Eval:** `evals/plan_cases.json` has 10 sentences in English, German, French, Hindi and Tamil. `npm run eval` runs them against the deployed `plan` function. **Pass rate: not measured yet** — it needs the Gemini key and a deployed project. The code-only fallback parser is unit-tested on the same set (`tests/parse.test.ts`): it parses both demo sentences fully and gets time, bags and transport right on at least 7 of 10.
+
+> Free-tier AI providers may use inputs to improve their models. Halt therefore sends no personal data — only the traveller's sentence (not stored), anonymised candidate numbers, and bag photos framed to the bag.
+
+## How we use Stripe
+
+| Stripe product | Job in Halt |
+| --- | --- |
+| Checkout with manual capture | Hold at booking (`daily cap × bags × days`, max 3 days), exact usage charge at pickup |
+| Saved payment method | Extensions, overnight stays and overstays beyond the hold (off-session charge) |
+| Webhooks | Confirm bookings and reconcile every payment (signature verified with the async method, event IDs stored, forward-only) |
+| Customers | One per traveller; links holds, credits and usage |
+| Checkout (credit packs) | Prepaid top-ups |
+| Billing meters | Records every bag-hour as usage (`halt_bag_hours`) |
+| Radar (default rules) | Blocks card testing and fraud |
+| Connect (P1) | Pays the host's share, keeps our commission — not built yet; earnings stay in the in-app ledger |
+
+**About Halt Credits:** credits are an in-app ledger (`credit_balances`, `credit_transactions`) funded through Stripe Checkout. They are not Stripe Billing credits. At release, credits in the booking's currency are used first and only the remainder is captured; if credits cover everything, the hold is cancelled.
+
+## Tests
+
+```bash
+npm test                 # 38 tests: pricing, collect-by, hours (midnight spill), slots, QR signing, pickup codes,
+                         # state machine, ranking, webhook ordering, parser, and DB tests (RLS, transitions,
+                         # append-only custody, atomic reservation, duplicate Stripe events) on the real migrations
+npm run typecheck        # app
+npm run check:functions  # Deno type-check of every Edge Function
+npm run eval             # AI eval against the deployed planner
+node scripts/test-realtime.mjs   # Realtime respects RLS (against a real project)
+```
+
+A pre-commit hook (`scripts/git-hooks/pre-commit`, enabled with `git config core.hooksPath scripts/git-hooks`) blocks commits that contain anything shaped like a Stripe, Google, Groq, JWT or private key.
+
+See also: [ONE_PAGER.md](ONE_PAGER.md), [POLICIES.md](POLICIES.md), [DECISIONS.md](DECISIONS.md), [SECURITY_CHECK.md](SECURITY_CHECK.md).

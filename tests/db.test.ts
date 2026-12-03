@@ -136,6 +136,18 @@ describe('state machine', () => {
   });
 });
 
+describe('stripe events and request ids are unique', () => {
+  it('rejects a second insert of the same Stripe event id (webhook dedupe)', async () => {
+    await db.query(`insert into stripe_events (event_id, type) values ('evt_1', 'checkout.session.completed')`);
+    await expect(db.query(`insert into stripe_events (event_id, type) values ('evt_1', 'checkout.session.completed')`)).rejects.toThrow(/duplicate key/);
+  });
+  it('rejects a second request_log row for the same request id (double-tapped Pay)', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    await db.query(`insert into request_log (request_id, function) values ($1, 'start_checkout')`, [id]);
+    await expect(db.query(`insert into request_log (request_id, function) values ($1, 'start_checkout')`, [id])).rejects.toThrow(/duplicate key/);
+  });
+});
+
 describe('custody events are append-only', () => {
   it('blocks update and delete', async () => {
     const e = await db.query<{ id: string }>('select id from custody_events limit 1');

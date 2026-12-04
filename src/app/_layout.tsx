@@ -22,7 +22,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AuthProvider>
           <NotificationsBridge />
-          {/* White clock on the coral sign-in header, dark everywhere else. */}
+          {/* White clock on the maroon sign-in header, dark everywhere else. */}
           <StatusBar style={pathname === '/sign-in' ? 'light' : 'dark'} />
           <Stack
             screenOptions={{

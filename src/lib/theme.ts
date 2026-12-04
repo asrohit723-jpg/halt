@@ -1,5 +1,5 @@
 // Halt design tokens. Marketplace-style visual language: white canvas, near-black type,
-// soft greys, one warm coral for primary actions, large rounded photos and soft shadows.
+// soft greys, one deep maroon for primary actions, large rounded photos and soft shadows.
 import { Platform, type ViewStyle } from 'react-native';
 
 export const colors = {
@@ -11,9 +11,11 @@ export const colors = {
   text: '#222222',
   muted: '#6A6A6A',
   faint: '#929292',
-  accent: '#F43F5E', // Halt coral: primary actions only
-  accentPressed: '#D92C4B',
-  accentSoft: '#FFF1F3',
+  accent: '#5E1224', // Halt maroon: primary actions only
+  accentPressed: '#4A0D1C',
+  accentSoft: '#F3E6E9',
+  // A brighter maroon for small selected things (the active tab), where the deep one reads as black.
+  accentBright: '#9E1F45',
   onAccent: '#FFFFFF',
   ink: '#222222', // secondary buttons, selected chips
   success: '#008A05',

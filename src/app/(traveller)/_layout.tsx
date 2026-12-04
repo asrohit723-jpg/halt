@@ -11,7 +11,7 @@ export default function TravellerTabs() {
   // iPhone: the system tab bar, which iOS 26 draws as floating Liquid Glass and shrinks on scroll.
   if (Platform.OS === 'ios') {
     return (
-      <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
+      <NativeTabs tintColor={colors.accentBright} minimizeBehavior="onScrollDown">
         <NativeTabs.Trigger name="home">
           <NativeTabs.Trigger.Icon sf="magnifyingglass" />
           <NativeTabs.Trigger.Label>{t('tabs.home')}</NativeTabs.Trigger.Label>

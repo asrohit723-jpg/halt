@@ -5,7 +5,7 @@ import { colors } from '@/lib/theme';
 /**
  * Halt's logo: a suitcase with two straps and wheels on a rounded tile. Same shapes as the app icon
  * (scripts/make-icons.py), in a 1024 x 1024 design square. `inverted` draws a white tile with a
- * coral suitcase, for use on the coral sign-in header.
+ * maroon suitcase, for use on the maroon sign-in header.
  */
 export default function HaltLogo({ size = 40, inverted = false }: { size?: number; inverted?: boolean }) {
   const tile = inverted ? '#ffffff' : colors.accent;

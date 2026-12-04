@@ -14,7 +14,7 @@ export default function HostTabs() {
   // iPhone: the system tab bar, which iOS 26 draws as floating Liquid Glass and shrinks on scroll.
   if (Platform.OS === 'ios') {
     return (
-      <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
+      <NativeTabs tintColor={colors.accentBright} minimizeBehavior="onScrollDown">
         <NativeTabs.Trigger name="today">
           <NativeTabs.Trigger.Icon sf="calendar" />
           <NativeTabs.Trigger.Label>{t('tabs.today')}</NativeTabs.Trigger.Label>

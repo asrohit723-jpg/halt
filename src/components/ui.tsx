@@ -562,10 +562,10 @@ export function PressCard({ onPress, children, style, testID }: { onPress?: () =
   );
 }
 
-/** Halt Coins mark: a small coral coin with an "H" (not a crypto logo). */
+/** Halt Coins mark: a small maroon coin with an "H" (not a crypto logo). */
 export function CoinIcon({ size = 18 }: { size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: size > 20 ? 2 : 1.5, borderColor: '#FFD1DA' }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: size > 20 ? 2 : 1.5, borderColor: '#E6C3CD' }}>
       <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.52, lineHeight: size * 0.62, includeFontPadding: false } as TextStyle}>H</Text>
     </View>
   );

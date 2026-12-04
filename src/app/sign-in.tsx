@@ -21,7 +21,7 @@ const MIN_PASSWORD = 8;
 /**
  * Email and password sign in / sign up. The project has email confirmation turned off,
  * so a new account is signed in straight away and no email is sent.
- * Layout: a coral brand header (mark, tagline, three reasons) and a white card with the form.
+ * Layout: a maroon brand header (mark, tagline, three reasons) and a white card with the form.
  */
 export default function SignIn() {
   const { t } = useTranslation();

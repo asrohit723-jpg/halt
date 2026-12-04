@@ -21,7 +21,7 @@ export interface MapProps {
 
 export const PIN_COLORS: Record<MapPoint['kind'], string> = {
   spot: '#222222',
-  departure: '#F43F5E',
+  departure: '#5E1224',
   stop: '#6A6A6A',
   me: '#008A05',
 };

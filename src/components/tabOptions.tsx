@@ -5,7 +5,7 @@ import { colors } from '@/lib/theme';
 
 export const tabScreenOptions = {
   headerShown: false,
-  tabBarActiveTintColor: colors.accent,
+  tabBarActiveTintColor: colors.accentBright,
   tabBarInactiveTintColor: colors.muted,
   tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginBottom: Platform.OS === 'web' ? 6 : 0 },
   tabBarStyle: Platform.select({

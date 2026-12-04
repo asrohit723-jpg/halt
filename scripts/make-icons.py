@@ -1,10 +1,10 @@
-# Draws Halt's logo (a coral suitcase with two straps and wheels) into every icon file the app uses.
+# Draws Halt's logo (a white suitcase on deep maroon with two straps and wheels) into every icon file the app uses.
 #   python3 scripts/make-icons.py
 # The shapes are the same as src/components/HaltLogo.tsx, in a 1024 x 1024 design square.
 # Drawn at 4x and scaled down, so edges stay smooth. Needs Pillow.
 from PIL import Image, ImageDraw
 
-CORAL = (0xF4, 0x3F, 0x5E, 255)
+MAROON = (0x5E, 0x12, 0x24, 255)
 WHITE = (255, 255, 255, 255)
 CLEAR = (0, 0, 0, 0)
 SS = 4  # supersampling
@@ -51,12 +51,12 @@ def render(path, px, scale, bg, fg, corner=0):
 
 
 A = 'assets/images/'
-render(A + 'icon.png', 1024, 1.0, CORAL, WHITE)  # iOS rounds the corners itself
+render(A + 'icon.png', 1024, 1.0, MAROON, WHITE)  # iOS rounds the corners itself
 # Android adaptive icon: the launcher crops the foreground to a circle or squircle, so the mark
 # sits inside the 66 dp safe zone of the 108 dp canvas.
 render(A + 'android-icon-foreground.png', 512, 0.72, CLEAR, WHITE)
 render(A + 'android-icon-monochrome.png', 432, 0.72, CLEAR, WHITE)
-render(A + 'android-icon-background.png', 512, 1.0, CORAL, CORAL)
-# Splash: white mark on the coral splash background, filling most of the image.
+render(A + 'android-icon-background.png', 512, 1.0, MAROON, MAROON)
+# Splash: white mark on the maroon splash background, filling most of the image.
 render(A + 'splash-icon.png', 512, 1.42, CLEAR, WHITE)
-render(A + 'favicon.png', 48, 1.0, CORAL, WHITE, corner=0.22)
+render(A + 'favicon.png', 48, 1.0, MAROON, WHITE, corner=0.22)

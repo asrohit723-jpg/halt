@@ -11,6 +11,7 @@ import Map from '@/components/Map';
 import TimePicker from '@/components/TimePicker';
 import { Avatar, Banner, Button, EmptyState, ErrorState, Feature, IconButton, ProgressLine, Rating, Row, Screen, Section, SkeletonList, SpotPhoto, Stepper } from '@/components/ui';
 import { dateTime, money, time } from '@/lib/format';
+import { openDirections } from '@/lib/maps';
 import { toNearby, useSpotRows } from '@/lib/nearby';
 import { usePlanner } from '@/lib/planner';
 import { useMarkets } from '@/lib/queries';
@@ -82,17 +83,24 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
       {notThen ? <Banner tone="warning" text={t('explore.notThen')} /> : null}
       {planner.error ? <ErrorState error={planner.error} /> : null}
       {planner.busy ? <ProgressLine text={t('home.finding')} /> : null}
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Stepper value={bags} min={1} max={20} onChange={setBags} />
-        <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" style={styles.timeChip}>
-          <Ionicons name="time-outline" size={16} color={colors.text} />
-          <View>
-            <Text style={{ fontSize: 11, color: colors.muted }}>{t('explore.pickupBy')}</Text>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{time(pick, tz)}</Text>
-          </View>
-          <Ionicons name="chevron-down" size={14} color={colors.muted} />
+      {/* Drop off → pick up, and how many bags. Pick-up is the latest time the traveller comes back. */}
+      <View style={styles.times}>
+        <View style={styles.timeCell}>
+          <Text style={styles.timeLabel}>{t('explore.dropAt')}</Text>
+          <Text style={styles.timeValue}>{dropAt > now + 60_000 ? time(dropAt, tz) : t('explore.now')}</Text>
+        </View>
+        <Ionicons name="arrow-forward" size={16} color={colors.faint} />
+        <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityHint={t('explore.pickupHelp')} style={[styles.timeCell, styles.timeEdit]}>
+          <Text style={styles.timeLabel}>{t('explore.pickupBy')}</Text>
+          <Row style={{ gap: 4 }}>
+            <Text style={styles.timeValue}>{time(pick, tz)}</Text>
+            <Ionicons name="chevron-down" size={14} color={colors.muted} />
+          </Row>
         </Pressable>
-      </Row>
+        <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: colors.border }} />
+        <Stepper value={bags} min={1} max={20} onChange={setBags} />
+      </View>
+      <Text style={{ fontSize: 12, color: colors.muted, marginTop: -4 }}>{t('explore.pickupHelp')}</Text>
       <Button title={t('explore.bookHere')} icon="bag-check-outline" loading={planner.busy} onPress={book} testID="book-here" />
     </View>
   );
@@ -117,8 +125,8 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
           {m ? (
             <Feature
               icon="pricetag-outline"
-              title={`${t('explore.from', { price: money(m.first_block_price, m.currency), hours: m.first_block_hours ?? 2 })} ${t('explore.perBag')}`}
-              subtitle={t('home.how3')}
+              title={`${t('explore.from', { price: money(s.price ?? m.first_block_price, m.currency), hours: m.first_block_hours ?? 2 })} ${t('explore.perBag')}`}
+              subtitle={s.price ? t('explore.hostPrice') : t('home.how3')}
             />
           ) : null}
           <Feature icon="time-outline" title={status} />
@@ -157,6 +165,7 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
 
         <Section title={t('spot.location')} subtitle={t('results.approxPin')}>
           <Map height={200} points={[{ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: 'spot' }]} />
+          <Button title={t('explore.openInMaps')} icon="navigate-outline" variant="secondary" onPress={() => openDirections(s.lat, s.lng, s.name)} testID="open-in-maps" />
         </Section>
       </View>
 
@@ -175,15 +184,10 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
 }
 
 const styles = StyleSheet.create({
-  timeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: 6,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  times: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.sm },
+  timeCell: { paddingHorizontal: space.sm, paddingVertical: 4 },
+  timeEdit: { flex: 1, borderRadius: radius.md, backgroundColor: colors.surface },
+  timeLabel: { fontSize: 11, color: colors.muted, fontWeight: '600' },
+  timeValue: { fontSize: 15, fontWeight: '700', color: colors.text },
   review: { width: 280, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.lg, gap: space.sm },
 });

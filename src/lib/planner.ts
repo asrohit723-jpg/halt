@@ -36,6 +36,8 @@ export interface SpotCardData {
   offer_text: string | null;
   ai_summary: string | null;
   price: number;
+  /** This spot's first-block price per bag (host-set, or the city standard). Missing from older servers. */
+  first_block_price?: number;
   hold: number;
   free_slots: number;
   closes_at: number | null;

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import PreviewBanner from '@/components/PreviewBanner';
+import StoreSwitcher from '@/components/StoreSwitcher';
 import { Toggle, Avatar, Banner, Button, EmptyState, ErrorState, Hero, PillTabs, Row, SkeletonList, Small, StatusChip, Stepper } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
@@ -40,6 +41,14 @@ export default function Today() {
   const today = spot ? localDateString(now, spot.timezone) : '';
   const [outside, setOutside] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
+  // Switching store starts from a clean slate (own tab, own "held outside" value).
+  const [seenSpot, setSeenSpot] = useState(spot?.id);
+  if (spot?.id !== seenSpot) {
+    setSeenSpot(spot?.id);
+    setOutside(null);
+    setTab(null);
+    setErr(null);
+  }
 
   async function act(name: string, body: Record<string, unknown>) {
     const k = `${name}:${JSON.stringify(body)}`;
@@ -63,6 +72,7 @@ export default function Today() {
   const arriving = all.filter((b) => ['reserved', 'confirmed'].includes(b.status) && !requests.includes(b) && !late.includes(b));
   const inside = [...all.filter((b) => ['checked_in', 'partially_released', 'overstay'].includes(b.status))].sort((a, b) => Date.parse(a.collect_by) - Date.parse(b.collect_by));
   const bagsHeld = inside.reduce((a, b) => a + b.bags.filter((g) => !g.released_at).length, 0);
+  const live = spot?.status !== 'pending'; // a store under review has no guests or controls yet (a paused one still shows its open guests)
   const full = spot?.full_today_date === today;
   const heldOutside = outside ?? (spot?.held_outside_date === today ? spot.held_outside_halt : 0);
 
@@ -90,6 +100,14 @@ export default function Today() {
             </Small>
           </View>
           <StatusChip status={b.status} flagged={b.flagged} />
+          <Pressable
+            onPress={() => router.push(`/chat/${b.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={t('booking.messageGuest')}
+            hitSlop={6}
+            style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.text} />
+          </Pressable>
         </Row>
         {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
         {b.handover_until ? <Small>{t('host.stayOpen', { time: time(b.handover_until, tz) })}</Small> : null}
@@ -105,16 +123,17 @@ export default function Today() {
         refreshControl={<RefreshControl refreshing={bookingsQ.isRefetching} onRefresh={() => { bookingsQ.refetch(); spotQ.refetch(); }} />}>
         <PreviewBanner />
         <Hero style={{ marginBottom: 4 }}>{t('host.welcome')}</Hero>
-        {spot ? <Text style={[type.body, { color: colors.muted, marginBottom: space.xl }]}>{spot.name}</Text> : null}
+        <StoreSwitcher />
         {spotQ.isLoading ? <SkeletonList /> : null}
         {spotQ.error ? <ErrorState error={spotQ.error} onRetry={() => spotQ.refetch()} /> : null}
         {!spotQ.isLoading && !spot ? (
           <EmptyState icon="storefront-outline" title={t('host.onboardTitle')} text={t('host.onboardPitch')} action={<Button title={t('host.onboardTitle')} onPress={() => router.push('/host/onboarding')} />} />
         ) : null}
-        {spot?.status === 'pending' ? <Banner tone="warning" text={t('host.pending')} /> : null}
+        {spot?.status === 'pending' ? <Banner tone="warning" text={t('hostStores.pendingBanner')} /> : null}
+        {spot?.status === 'suspended' ? <Banner tone="danger" text={t('hostStores.pausedBanner')} /> : null}
         {err ? <Banner tone="danger" text={err} /> : null}
 
-        {spot ? (
+        {spot && live ? (
           <Row style={{ gap: space.sm, marginBottom: space.xl, alignItems: 'stretch' }}>
             {(
               [
@@ -142,7 +161,7 @@ export default function Today() {
           </Row>
         ) : null}
 
-        {spot ? (
+        {spot && live ? (
           <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.xl, gap: space.lg, marginBottom: space.xl }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
@@ -170,7 +189,7 @@ export default function Today() {
           </View>
         ) : null}
 
-        {spot ? (
+        {spot && live ? (
           <>
             <Text style={[type.h2, { marginBottom: space.sm }]}>{t('host.reservations')}</Text>
             <PillTabs items={tabs} value={current} onChange={setTab} />

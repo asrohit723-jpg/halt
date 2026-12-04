@@ -1,5 +1,7 @@
 // The one app-side `maps` module. Google Places autocomplete when EXPO_PUBLIC_GOOGLE_MAPS_KEY_APP is set,
 // otherwise OpenStreetMap (Photon). Map display is in components/Map.
+
+import { Linking, Platform } from 'react-native';
 export interface PlaceHit {
   name: string;
   detail: string;
@@ -60,4 +62,19 @@ export async function autocomplete(q: string, bias?: { lat: number; lng: number 
 export function directionsUrl(lat: number, lng: number, label?: string) {
   const q = encodeURIComponent(label ?? `${lat},${lng}`);
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&destination_place_id=&query=${q}`;
+}
+
+/**
+ * Opens turn-by-turn directions in the phone's own maps app: Apple Maps on iPhone, the default maps app
+ * (usually Google Maps) on Android. Falls back to Google Maps on the web.
+ */
+export async function openDirections(lat: number, lng: number, label?: string) {
+  const name = encodeURIComponent(label ?? '');
+  const web = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  const url = Platform.OS === 'ios' ? `maps://?daddr=${lat},${lng}&q=${name}` : Platform.OS === 'android' ? `geo:${lat},${lng}?q=${lat},${lng}(${name})` : web;
+  try {
+    await Linking.openURL(url);
+  } catch {
+    await Linking.openURL(web);
+  }
 }

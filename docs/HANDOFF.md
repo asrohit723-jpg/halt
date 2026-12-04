@@ -70,8 +70,8 @@ Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the pro
 
 ## Deploying changes
 
-- **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest is `20261205000011_guest_browse.sql` (guests can read approved spots, hours and reviews).
-- **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest change is to `plan` (guests can search), via `_shared/http.ts` (`auth: 'optional'`).
+- **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest are `20261205000012_spot_prices_demo.sql` (hosts set their own price; the made-up demo spots show only to guests and the demo account) and `20261205000013_messages.sql` (booking chat between traveller and host).
+- **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest change: per-spot prices (`_shared/logic/pricing.ts` `spotPricing`, used by `plan`, `start_checkout`, `release_bag` and settlement), `spot_upsert` (price, up to 5 new stores a day), `checkin_scan` (returns the booking's store).
 - **App code only:** `npm run update:android -- "message"` (over the air). Native changes need a new APK (`npm run android:apk`).
 - The project owner runs the first two in their own terminal.
 

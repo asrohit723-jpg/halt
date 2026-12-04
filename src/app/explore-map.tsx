@@ -25,7 +25,7 @@ export default function ExploreMap() {
   const priceOf = usePriceLabel();
   const [cat, setCat] = useState<Cat>(params.cat ?? 'all');
   const [selected, setSelected] = useState<string | null>(null);
-  const [me, setMe] = useState<{ lat: number; lng: number } | null>(nearby.origin);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(nearby.here);
   const map = useRef<ExploreMapHandle>(null);
   const list = useRef<FlatList<NearbySpot>>(null);
   const spots = nearby.spots.filter((s) => cat === 'all' || s.type === cat);
@@ -125,7 +125,7 @@ export default function ExploreMap() {
           if (s && s.id !== selected) pick(s.id, 'card');
         }}
         renderItem={({ item }) => (
-          <MapCard s={item} price={priceOf(item.market)} width={cardW} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id, browse: '1' } })} />
+          <MapCard s={item} price={priceOf(item.market, item.price)} width={cardW} onPress={() => router.push({ pathname: '/spot/[id]', params: { id: item.id, browse: '1' } })} />
         )}
       />
     </View>

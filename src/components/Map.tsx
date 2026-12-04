@@ -43,7 +43,11 @@ export default function Map({ points, height = 220, onSelect, selectedId, rounde
           const sel = selectedId === p.id;
           return (
             <Marker key={`${p.kind}-${p.id}`} coordinate={{ latitude: p.lat, longitude: p.lng }} title={p.pill ? undefined : p.label} onPress={() => onSelect?.(p.id)} zIndex={p.pill ? 10 : 1}>
-              {p.pill ? (
+              {p.kind === 'me' ? (
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(26,115,232,0.2)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={p.label}>
+                  <View style={[{ width: 16, height: 16, borderRadius: 8, backgroundColor: PIN_COLORS.me, borderWidth: 3, borderColor: '#fff' }, shadowSm]} />
+                </View>
+              ) : p.pill ? (
                 <View style={[{ backgroundColor: sel ? colors.ink : '#fff', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }, shadowSm]}>
                   <Text style={{ fontWeight: '700', fontSize: 12, color: sel ? '#fff' : colors.text }}>{p.pill}</Text>
                 </View>

@@ -35,6 +35,8 @@ Deno.serve(
         drop_at: b.drop_at,
         release_verified: !!b.release_verified_until && Date.parse(b.release_verified_until) > Date.now(),
         timezone: b.spots.timezone,
+        spot_id: b.spots.id,
+        spot_name: b.spots.name,
       },
       bags: (bags ?? []).map((g) => ({
         ...g,

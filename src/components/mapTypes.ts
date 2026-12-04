@@ -23,11 +23,16 @@ export const PIN_COLORS: Record<MapPoint['kind'], string> = {
   spot: '#222222',
   departure: '#5E1224',
   stop: '#6A6A6A',
-  me: '#008A05',
+  me: '#1A73E8',
 };
+
+/** "You are here": a blue dot with a white ring and a soft halo, like the system maps. */
+export const ME_DOT_HTML =
+  '<div style="transform:translate(-50%,-50%);width:16px;height:16px;border-radius:8px;background:#1A73E8;border:3px solid #fff;box-shadow:0 0 0 7px rgba(26,115,232,.22),0 1px 4px rgba(0,0,0,.3)"></div>';
 
 /** Marker HTML for Leaflet (web and the Android WebView): white price pills, round icons for places. */
 export function pinHtml(p: MapPoint, selected = false) {
+  if (p.kind === 'me') return ME_DOT_HTML;
   if (p.pill) {
     const bg = selected ? '#222222' : '#ffffff';
     const fg = selected ? '#ffffff' : '#222222';

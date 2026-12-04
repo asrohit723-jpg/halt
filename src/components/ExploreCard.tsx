@@ -21,9 +21,10 @@ export function spotStatus(s: NearbySpot, t: TFunction) {
 export function usePriceLabel() {
   const { t } = useTranslation();
   const markets = useMarkets();
-  return (code: string) => {
+  // The host's own price when they set one, else the city standard.
+  return (code: string, own?: number | null) => {
     const m = (markets.data ?? []).find((x) => x.code === code);
-    return m ? t('explore.from', { price: money(m.first_block_price, m.currency), hours: m.first_block_hours ?? 2 }) : null;
+    return m ? t('explore.from', { price: money(own ?? m.first_block_price, m.currency), hours: m.first_block_hours ?? 2 }) : null;
   };
 }
 

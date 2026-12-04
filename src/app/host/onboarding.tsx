@@ -13,6 +13,7 @@ import PlaceSearch from '@/components/PlaceSearch';
 import { Banner, Body, Button, Chip, Field, H2, Row, Screen, Small, Stepper } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { takePhoto } from '@/lib/photo';
+import { useHostSpots } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { radius, space } from '@/lib/theme';
 
@@ -21,6 +22,8 @@ const TYPES = ['cafe', 'restaurant', 'hotel', 'shop', 'other'] as const;
 export default function Onboarding() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const hasStores = (useHostSpots().data?.length ?? 0) > 0; // adding another store, not the first
+  const title = hasStores ? t('hostStores.addStore') : t('host.onboardTitle');
   const [name, setName] = useState('');
   const [type, setType] = useState<(typeof TYPES)[number]>('cafe');
   const [loc, setLoc] = useState<{ lat: number; lng: number } | null>(null);
@@ -60,7 +63,7 @@ export default function Onboarding() {
     setBusy(true);
     setErr(null);
     try {
-      await callFn(
+      const r = await callFn<{ spot_id?: string }>(
         'spot_upsert',
         {
           name: name.trim(),
@@ -80,6 +83,7 @@ export default function Onboarding() {
       );
       setDone(true);
       useApp.getState().setMode('host');
+      if (r?.spot_id) useApp.getState().setHostSpotId(r.spot_id); // work in the new store from now on
       qc.invalidateQueries({ queryKey: ['host'] });
     } catch (e: any) {
       setErr(e.code === 'rate_limited' ? t('host.oneADay') : e.message);
@@ -92,7 +96,7 @@ export default function Onboarding() {
   if (done) {
     return (
       <Screen edges={[]} footer={<Button title={t('common.next')} onPress={() => router.replace('/(host)/today')} />}>
-        <Stack.Screen options={{ title: t('host.onboardTitle') }} />
+        <Stack.Screen options={{ title }} />
         <Banner tone="success" text={t('host.pending')} />
       </Screen>
     );
@@ -100,7 +104,7 @@ export default function Onboarding() {
 
   return (
     <Screen edges={[]} footer={<Button title={t('host.submit')} onPress={submit} loading={busy} disabled={!valid} />}>
-      <Stack.Screen options={{ title: t('host.onboardTitle') }} />
+      <Stack.Screen options={{ title }} />
       <Field label={t('host.name')} value={name} onChangeText={setName} maxLength={60} />
       <Body style={{ fontWeight: '600', marginBottom: 6 }}>{t('host.type')}</Body>
       <Row style={{ flexWrap: 'wrap', marginBottom: space.md }}>

@@ -4,19 +4,21 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import HoursEditor, { type HoursValue } from '@/components/HoursEditor';
 import TimePicker from '@/components/TimePicker';
 import PreviewBanner from '@/components/PreviewBanner';
+import StoreSwitcher, { spotStatus } from '@/components/StoreSwitcher';
 import { Banner, Body, Button, Card, ErrorState, Field, H2, Hero, ListGroup, ListRow, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title, Toggle } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { time } from '@/lib/format';
+import { money, time } from '@/lib/format';
 import { switchMode } from '@/lib/mode';
 import { takePhoto } from '@/lib/photo';
-import { useHostSpot } from '@/lib/queries';
+import { useHostSpot, useMarkets } from '@/lib/queries';
 import { localDateString } from '@shared/ranking.ts';
 import { colors, radius, space } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
@@ -30,6 +32,8 @@ export default function MySpot() {
   const [hours, setHours] = useState<HoursValue | null>(null);
   const [capacity, setCapacity] = useState(10);
   const [offer, setOffer] = useState('');
+  const [price, setPrice] = useState<number | null>(null);
+  const markets = useMarkets();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'success' | 'danger' | 'warning' } | null>(null);
   const [conflict, setConflict] = useState<{ patch: Record<string, unknown>; bags: number; bookings: number } | null>(null);
@@ -44,6 +48,9 @@ export default function MySpot() {
     setHours({ is24h: spot.is_24h, hours: (spot.spot_hours ?? []).map((h: any) => ({ weekday: h.weekday, opens: h.opens.slice(0, 5), closes: h.closes.slice(0, 5) })) });
     setCapacity(spot.capacity);
     setOffer(spot.offer_text ?? '');
+    setPrice(spot.price_first_block ?? null);
+    setMsg(null);
+    setConflict(null);
   }
 
   async function save(patch: Record<string, unknown>) {
@@ -66,8 +73,20 @@ export default function MySpot() {
     }
   }
 
-  if (q.isLoading) return <Screen><SkeletonList /></Screen>;
-  if (q.error) return <Screen><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if (q.isLoading)
+    return (
+      <Screen>
+        <StoreSwitcher />
+        <SkeletonList />
+      </Screen>
+    );
+  if (q.error)
+    return (
+      <Screen>
+        <StoreSwitcher />
+        <ErrorState error={q.error} onRetry={() => q.refetch()} />
+      </Screen>
+    );
   if (!spot || !hours) {
     return (
       <Screen>
@@ -83,10 +102,12 @@ export default function MySpot() {
   return (
     <Screen>
       <PreviewBanner />
-      <SpotPhoto uri={spot.storefront_photo ? urls[spot.storefront_photo] : null} spotType={spot.type} height={180} badge={spot.status === 'approved' ? t('host.live') : t('host.pendingShort')} />
+      <StoreSwitcher />
+      <SpotPhoto uri={spot.storefront_photo ? urls[spot.storefront_photo] : null} spotType={spot.type} height={180} badge={spotStatus(spot.status, t).label} />
       <Hero style={{ marginTop: space.lg, marginBottom: 4 }}>{spot.name}</Hero>
       <Small style={{ marginBottom: space.lg }}>{spot.spot_private?.address ?? spot.landmark ?? ''}</Small>
-      {spot.status === 'pending' ? <Banner tone="warning" text={t('host.pendingShort')} /> : null}
+      {spot.status === 'pending' ? <Banner tone="warning" text={t('hostStores.pendingBanner')} /> : null}
+      {spot.status === 'suspended' ? <Banner tone="danger" text={t('hostStores.pausedBanner')} /> : null}
       {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
 
       {conflict ? (
@@ -125,6 +146,13 @@ export default function MySpot() {
       <Field value={offer} onChangeText={setOffer} maxLength={80} placeholder="10% off coffee for Halt guests" />
       {offer !== (spot.offer_text ?? '') ? <Button title={t('common.save')} variant="secondary" onPress={() => save({ offer_text: offer.trim() || null })} /> : null}
 
+      {(() => {
+        const m = (markets.data ?? []).find((x) => x.code === spot.market_code);
+        return m ? (
+          <PriceCard market={m} saved={spot.price_first_block ?? null} value={price} onChange={setPrice} busy={busy} onSave={(p) => save({ price_first_block: p })} />
+        ) : null;
+      })()}
+
       <H2>{t('host.photos')}</H2>
       <Row style={{ alignItems: 'flex-start' }}>
         {[
@@ -156,12 +184,15 @@ export default function MySpot() {
                 </>
               )}
             </Pressable>
-            <Small numberOfLines={1} style={{ fontWeight: '600', color: colors.text }}>{label}</Small>
+            <Small numberOfLines={1} style={{ fontWeight: '600', color: colors.text }}>
+              {label}
+            </Small>
           </View>
         ))}
       </Row>
 
       <ListGroup>
+        <ListRow icon="add-circle-outline" title={t('hostStores.addStore')} subtitle={t('hostStores.addStoreSub')} onPress={() => router.push('/host/onboarding')} />
         <ListRow icon="airplane-outline" title={t('host.switchToTraveller')} onPress={() => switchMode(session?.user.id, 'traveller')} />
       </ListGroup>
 
@@ -177,6 +208,7 @@ export default function MySpot() {
 }
 
 const styles = StyleSheet.create({
+  priceBtn: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   photoTile: { height: 120, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 6 },
   photoEmpty: { backgroundColor: colors.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong },
   retake: {
@@ -192,3 +224,65 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)',
   },
 });
+
+/**
+ * The host's own price: what a guest pays per bag for the first block. Extra hours and the daily cap
+ * scale with it. Kept between half and three times the city standard (the server checks this too).
+ */
+function PriceCard({
+  market: m,
+  saved,
+  value,
+  onChange,
+  busy,
+  onSave,
+}: {
+  market: any;
+  saved: number | null;
+  value: number | null;
+  onChange: (p: number | null) => void;
+  busy: boolean;
+  onSave: (p: number | null) => void;
+}) {
+  const { t } = useTranslation();
+  const std = m.first_block_price as number;
+  const step = m.currency === 'INR' ? 500 : 10; // ₹5 or 10p
+  const min = Math.ceil(std / 2 / step) * step;
+  const max = std * 3;
+  const p = value ?? std;
+  const f = p / std;
+  const cur = m.currency as string;
+  const changed = (value ?? null) !== (saved ?? null);
+  const bump = (d: number) => {
+    const next = Math.min(max, Math.max(min, Math.round((p + d * step) / step) * step));
+    onChange(next === std ? null : next);
+  };
+  return (
+    <>
+      <H2>{t('host.priceTitle')}</H2>
+      <Card style={{ gap: space.md }}>
+        <Small>{t('host.priceSub')}</Small>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Pressable onPress={() => bump(-1)} disabled={p <= min} accessibilityRole="button" accessibilityLabel="-" style={[styles.priceBtn, p <= min && { opacity: 0.35 }]}>
+            <Ionicons name="remove" size={22} color={colors.text} />
+          </Pressable>
+          <View style={{ alignItems: 'center', flex: 1 }}>
+            <Text style={{ fontSize: 34, fontWeight: '800', color: colors.text, letterSpacing: -0.5 }}>{money(p, cur)}</Text>
+            <Text style={{ fontSize: 13, color: colors.muted }}>{t('host.priceFirst', { hours: m.first_block_hours ?? 2 })}</Text>
+          </View>
+          <Pressable onPress={() => bump(1)} disabled={p >= max} accessibilityRole="button" accessibilityLabel="+" style={[styles.priceBtn, p >= max && { opacity: 0.35 }]}>
+            <Ionicons name="add" size={22} color={colors.text} />
+          </Pressable>
+        </Row>
+        <Body style={{ textAlign: 'center' }}>{t('host.priceMore', { hour: money(Math.round(m.hourly_price * f), cur), day: money(Math.round(m.daily_cap * f), cur) })}</Body>
+        <Small style={{ textAlign: 'center' }}>
+          {t('host.priceStandard', { price: money(std, cur) })} · {t('host.priceRange', { min: money(min, cur), max: money(max, cur) })}
+        </Small>
+        <Row style={{ gap: space.sm }}>
+          {value != null ? <Button title={t('host.priceReset')} variant="ghost" style={{ flex: 1 }} onPress={() => onChange(null)} /> : null}
+          {changed ? <Button title={t('common.save')} variant="secondary" loading={busy} style={{ flex: 1 }} onPress={() => onSave(value)} /> : null}
+        </Row>
+      </Card>
+    </>
+  );
+}

@@ -2,7 +2,7 @@
 // Closing today or shortening hours while bags are inside or bookings are arriving needs a
 // handover time, or (for bookings not yet checked in) moving them to another spot via AI re-planning.
 import { handler, HttpError, must, rateLimit, z, cleanUserText } from '../_shared/http.ts';
-import { addEvent, transition } from '../_shared/booking.ts';
+import { addEvent, getMarket, transition } from '../_shared/booking.ts';
 import { marketFor } from '../_shared/maps.ts';
 import { decodePhoto, signedUrls, uploadPhoto } from '../_shared/photos.ts';
 import { computeReplan } from '../_shared/replan.ts';
@@ -30,7 +30,19 @@ const shape = {
   closed_today: z.boolean().optional(),
   handover_until: z.iso.datetime({ offset: true }).optional(),
   move_bookings: z.boolean().optional(),
+  /** The host's own price for the first block, per bag, in minor units. Null goes back to the market price. */
+  price_first_block: z.number().int().positive().nullable().optional(),
 };
+
+/** Hosts price their own spot, within half to three times the market price, so nobody is shocked. */
+async function checkedPrice(db: Parameters<typeof getMarket>[0], market: string, price: number | null | undefined) {
+  if (price == null) return price;
+  const m = await getMarket(db, market);
+  const min = Math.ceil(m.first_block_price / 2);
+  const max = m.first_block_price * 3;
+  if (price < min || price > max) throw new HttpError(400, 'price_out_of_range', `Price must be between ${min} and ${max}.`, { min, max });
+  return price;
+}
 
 Deno.serve(
   handler({ name: 'spot_upsert', shape }, async ({ body, user, db }) => {
@@ -42,7 +54,8 @@ Deno.serve(
         if (body[k] === undefined) throw new HttpError(400, 'invalid_input', `${k} is required`);
       }
       if (!body.is_24h && !body.hours?.length) throw new HttpError(400, 'invalid_input', 'hours are required');
-      await rateLimit(db, `spot_create:${user.id}`, 1, 86_400);
+      // A host may run several places; a few new listings a day is plenty and still stops spam.
+      await rateLimit(db, `spot_create:${user.id}`, 5, 86_400);
       const mk = marketFor({ lat: body.lat!, lng: body.lng! });
       const approx = approximate({ lat: body.lat!, lng: body.lng! }, Math.floor(Math.random() * 7));
       const spot = must(
@@ -52,6 +65,7 @@ Deno.serve(
             owner_id: user.id, market_code: mk.code, name: cleanUserText(body.name, 60), type: body.type, lat_approx: approx.lat, lng_approx: approx.lng,
             landmark: cleanUserText(body.landmark, 80) || null, timezone: mk.tz, capacity: body.capacity, status: 'pending',
             offer_text: cleanUserText(body.offer_text, 80) || null, is_24h: !!body.is_24h,
+            price_first_block: (await checkedPrice(db, mk.code, body.price_first_block)) ?? null,
           })
           .select('*')
           .single(),
@@ -124,6 +138,7 @@ Deno.serve(
     if (body.capacity !== undefined) patch.capacity = body.capacity;
     if (body.offer_text !== undefined) patch.offer_text = cleanUserText(body.offer_text, 80) || null;
     if (body.is_24h !== undefined) patch.is_24h = body.is_24h;
+    if (body.price_first_block !== undefined) patch.price_first_block = await checkedPrice(db, spot.market_code, body.price_first_block);
     if (body.closed_today !== undefined) patch.closed_today_date = body.closed_today ? today : null;
     if (body.lat !== undefined && body.lng !== undefined) {
       const a = approximate({ lat: body.lat, lng: body.lng }, 3);

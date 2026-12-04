@@ -46,9 +46,12 @@ Deno.serve(
     const f = body.fields ?? {};
     if (!sentence && !f.departure) throw new HttpError(400, 'invalid_input', 'Tell Halt about your day.');
 
+    // The made-up demo listings are for guests and the demo account only; other accounts see real spots.
+    const hideDemo = user ? !(await db.from('profiles').select('is_demo').eq('user_id', user.id).maybeSingle()).data?.is_demo : false;
+
     // Cache: normalised sentence + fields + current hour. The raw sentence itself is never stored.
     const cacheKey = await sha256Hex(
-      JSON.stringify({ s: sentence.toLowerCase(), f, l: body.language, o: body.origin ? [body.origin.lat.toFixed(2), body.origin.lng.toFixed(2)] : null, h: Math.floor(now / 3_600_000) }),
+      JSON.stringify({ s: sentence.toLowerCase(), f, l: body.language, d: hideDemo, o: body.origin ? [body.origin.lat.toFixed(2), body.origin.lng.toFixed(2)] : null, h: Math.floor(now / 3_600_000) }),
     );
     const cached = await db.from('plan_cache').select('value').eq('key', cacheKey).gt('expires_at', new Date().toISOString()).maybeSingle();
     if (cached.data?.value) return { ...(cached.data.value as object), cached: true };
@@ -120,7 +123,7 @@ Deno.serve(
 
     // 3-4. Collect-by and candidates (hard filters in code)
     const { market: m, cards, nearby, lastStop, lastToDep, tooLate } = await buildCandidates(db, {
-      departure, departureAt, rolledTomorrow: rolled, transport, bags, stops, dropAt, collectByOverride, language,
+      departure, departureAt, rolledTomorrow: rolled, transport, bags, stops, dropAt, collectByOverride, language, hideDemo,
     });
 
     // 5. Decide (AI) with code fallback

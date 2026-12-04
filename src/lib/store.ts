@@ -19,6 +19,9 @@ interface AppState {
   setLanguage: (l: string | null) => void;
   displayCurrency: string | null;
   setDisplayCurrency: (c: string | null) => void;
+  /** The host's selected store (host mode); null = the first one. */
+  hostSpotId: string | null;
+  setHostSpotId: (id: string | null) => void;
   draft: PlanDraft;
   setDraft: (d: Partial<PlanDraft>) => void;
 }
@@ -32,13 +35,15 @@ export const useApp = create<AppState>()(
       setLanguage: (language) => set({ language }),
       displayCurrency: null,
       setDisplayCurrency: (displayCurrency) => set({ displayCurrency }),
+      hostSpotId: null,
+      setHostSpotId: (hostSpotId) => set({ hostSpotId }),
       draft: { sentence: '', plan: null, mode: null },
       setDraft: (d) => set((s) => ({ draft: { ...s.draft, ...d } })),
     }),
     {
       name: 'halt-app',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ mode: s.mode, language: s.language, displayCurrency: s.displayCurrency }),
+      partialize: (s) => ({ mode: s.mode, language: s.language, displayCurrency: s.displayCurrency, hostSpotId: s.hostSpotId }),
     },
   ),
 );

@@ -29,6 +29,8 @@ export interface NearbySpot {
   summary: string | null;
   timezone: string;
   market: string;
+  /** The host's own first-block price per bag, or null for the city standard. */
+  price: number | null;
   hours: HoursRow[];
   /** Straight-line distance from the traveller, when we know where they are and they're nearby. */
   km: number | null;
@@ -40,7 +42,7 @@ export interface NearbySpot {
 
 const NEAR_KM = 40; // farther than this, the traveller is in another city: show that city's spots without distances
 const COLUMNS =
-  'id, name, type, lat_approx, lng_approx, landmark, rating_avg, rating_count, is_24h, is_featured, offer_text, ai_summary, timezone, market_code, closed_today_date, full_today_date, spot_hours(weekday, opens, closes)';
+  'id, name, type, lat_approx, lng_approx, landmark, rating_avg, rating_count, is_24h, is_featured, offer_text, ai_summary, timezone, market_code, closed_today_date, full_today_date, price_first_block, spot_hours(weekday, opens, closes)';
 
 /** The traveller's position if they allow location; asks once, never blocks. */
 export function useOrigin() {
@@ -101,6 +103,7 @@ export function toNearby(r: any, now: number, origin: LatLng | null): NearbySpot
     summary: r.ai_summary,
     timezone: tz,
     market: r.market_code,
+    price: r.price_first_block ?? null,
     hours,
     km: km != null && km <= NEAR_KM ? km : null,
     open,
@@ -128,5 +131,6 @@ export function useNearbySpots() {
     return pool.sort((a, b) => Number(b.open) - Number(a.open) || (a.km != null && b.km != null ? a.km - b.km : 0) || Number(b.featured) - Number(a.featured) || b.rating - a.rating);
   }, [rows.data, now, origin]);
   const nearMe = spots.some((s) => s.km != null);
-  return { spots, origin: nearMe ? origin : null, isLoading: rows.isLoading, error: rows.error, refetch: rows.refetch };
+  // origin: only when spots are near (so the map stays framed on them); here: where the traveller is, for the blue dot.
+  return { spots, origin: nearMe ? origin : null, here: origin, isLoading: rows.isLoading, error: rows.error, refetch: rows.refetch };
 }

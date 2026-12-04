@@ -30,6 +30,7 @@ import {
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { cityOfTz, dateTime, money, time } from '@/lib/format';
+import { openDirections } from '@/lib/maps';
 import { schedulePickupReminders } from '@/lib/notifications';
 import { useOfflineQr } from '@/lib/offline';
 import { useBooking, useBookingExtras, useMarkets } from '@/lib/queries';
@@ -38,7 +39,7 @@ import { DEMO_MODE } from '@/lib/supabase';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
 import { fallbackTravelMin } from '@shared/geo.ts';
-import { priceForBag, taxPortion } from '@shared/pricing.ts';
+import { priceForBag, spotPricing, taxPortion } from '@shared/pricing.ts';
 
 const BEFORE = ['reserved', 'confirmed'];
 const STORED = ['checked_in', 'partially_released', 'overstay'];
@@ -108,7 +109,7 @@ export default function BookingScreen() {
   const running = useMemo(() => {
     if (!b || !market) return null;
     return b.bags.reduce(
-      (a, g) => a + (g.amount ?? priceForBag({ ...market, tax_rate: Number(market.tax_rate) }, (g.released_at ? Date.parse(g.released_at) : now) - Date.parse(g.checked_in_at))),
+      (a, g) => a + (g.amount ?? priceForBag(spotPricing({ ...market, tax_rate: Number(market.tax_rate) }, b.spots), (g.released_at ? Date.parse(g.released_at) : now) - Date.parse(g.checked_in_at))),
       0,
     );
   }, [b, market, now]);
@@ -301,13 +302,16 @@ export default function BookingScreen() {
             {closesAt && !b.spots.is_24h ? <KV k={t('booking.closesLabel')} v={time(closesAt, tz)} /> : null}
             {STORED.includes(b.status) && running != null ? <KV k={t('booking.runningLabel')} v={money(running, b.currency)} strong /> : null}
             {addr ? (
+              <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.lg }}>
+                <Button title={t('booking.directions')} icon="navigate" style={{ flex: 1 }} onPress={() => openDirections(addr.lat, addr.lng, b.spots.name)} testID="directions" />
+                <Button title={t('booking.messageHost')} icon="chatbubble-ellipses-outline" variant="secondary" style={{ flex: 1 }} onPress={() => router.push(`/chat/${b.id}`)} testID="message-host" />
+              </View>
+            ) : (
+              <Button title={t('booking.messageHost')} icon="chatbubble-ellipses-outline" variant="secondary" style={{ marginTop: space.lg }} onPress={() => router.push(`/chat/${b.id}`)} testID="message-host" />
+            )}
+            {addr ? (
               <ListGroup style={{ marginTop: space.lg }}>
-                <ListRow
-                  icon="location-outline"
-                  title={addr.address}
-                  subtitle={b.spots.landmark ?? undefined}
-                  onPress={() => RNLinking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${addr.lat},${addr.lng}`)}
-                />
+                <ListRow icon="location-outline" title={addr.address} subtitle={b.spots.landmark ?? undefined} onPress={() => openDirections(addr.lat, addr.lng, b.spots.name)} />
                 <ListRow icon="call-outline" title={t('common.call')} subtitle={addr.phone} onPress={() => RNLinking.openURL(`tel:${addr.phone}`)} />
               </ListGroup>
             ) : null}

@@ -200,6 +200,7 @@ function FindSpot() {
         {step === 'when' ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t('explore.when')}</Text>
+            <Text style={{ fontSize: 14, color: colors.muted, marginTop: -4, marginBottom: space.md }}>{t('explore.whenSub')}</Text>
             <Text style={styles.label}>{t('explore.dropOff')}</Text>
             <View style={styles.chips}>
               <Choice label={t('explore.now')} on={drop == null} onPress={() => setDrop(null)} />

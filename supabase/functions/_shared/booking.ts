@@ -6,7 +6,8 @@ import { cryptoProvider as _cp, idem, recordBagHours, stripe } from './stripe.ts
 import type { HoursRow } from './logic/hours.ts';
 import { localDateString, type SpotForFilter } from './logic/ranking.ts';
 import { normaliseBookingCode, signBookingQr, verifyBookingQr } from './logic/codes.ts';
-import { captureAmount, coinMoney, coinsFor, priceForBag, revenueSplit, rewardCoins, type MarketPricing } from './logic/pricing.ts';
+import { captureAmount, coinMoney, coinsFor, priceForBag, revenueSplit, rewardCoins, spotPricing, type MarketPricing } from './logic/pricing.ts';
+export { spotPricing };
 import type { Transport } from './logic/collectBy.ts';
 import { SLOT_HOLDING_STATUSES } from './logic/slots.ts';
 void _cp;
@@ -20,6 +21,14 @@ export interface Market extends MarketPricing {
   coin_value: number;
   tax_label: string;
   default_timezone: string;
+}
+
+/** Market prices for a booking at a spot (the spot's own price, if its host set one). */
+export async function getSpotMarket(db: SupabaseClient, code: string, spotId: string | null | undefined): Promise<Market> {
+  const m = await getMarket(db, code);
+  if (!spotId) return m;
+  const { data } = await db.from('spots').select('price_first_block').eq('id', spotId).maybeSingle();
+  return spotPricing(m, data);
 }
 
 const marketCache = new Map<string, { at: number; m: Market }>();
@@ -61,7 +70,7 @@ export async function spotsForFilter(
   let q = db
     .from('spots')
     .select(
-      'id, owner_id, market_code, name, type, lat_approx, lng_approx, landmark, timezone, capacity, status, closed_today_date, full_today_date, held_outside_halt, held_outside_date, offer_text, storefront_photo, rating_avg, rating_count, ai_summary, ai_summary_translations, is_featured, is_24h, spot_hours(weekday, opens, closes)',
+      'id, owner_id, market_code, name, type, lat_approx, lng_approx, landmark, timezone, capacity, status, closed_today_date, full_today_date, held_outside_halt, held_outside_date, offer_text, storefront_photo, rating_avg, rating_count, ai_summary, ai_summary_translations, is_featured, is_24h, price_first_block, is_demo, spot_hours(weekday, opens, closes)',
     )
     .eq('status', 'approved');
   if (query.ids) q = q.in('id', query.ids);
@@ -257,7 +266,7 @@ async function settleTeamBooking(
  */
 export async function settleBooking(db: SupabaseClient, bookingId: string, actorId: string | null) {
   const b = must(await db.from('bookings').select('*, spots!bookings_spot_id_fkey(owner_id)').eq('id', bookingId).single()) as any;
-  const m = await getMarket(db, b.market_code);
+  const m = await getSpotMarket(db, b.market_code, b.spot_id);
   const bags = must(await db.from('bags').select('id, amount, checked_in_at, released_at, meter_sent_at').eq('booking_id', bookingId)) as any[];
   const total = bags.reduce((a, g) => a + (g.amount ?? 0), 0);
   const hoursOf = bagHoursOf;

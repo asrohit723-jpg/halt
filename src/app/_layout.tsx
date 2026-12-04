@@ -49,6 +49,7 @@ export default function RootLayout() {
             <Stack.Screen name="explore-map" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="reserve/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="booking/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
           </Stack>
           <UpdateWatcher />
         </AuthProvider>

@@ -2,7 +2,7 @@
 // With use_coins: if the wallet covers the whole hold, the coins are taken now and no card is needed;
 // otherwise the card hold works as usual and coins are used first at pickup.
 import { handler, HttpError, must, rateLimit, z } from '../_shared/http.ts';
-import { addEvent, getMarket, transition } from '../_shared/booking.ts';
+import { addEvent, getMarket, spotPricing, transition } from '../_shared/booking.ts';
 import { ensureCustomer, idem, returnPageUrl, safeAppReturn, stripe } from '../_shared/stripe.ts';
 import { coinsFor, holdAmount } from '../_shared/logic/pricing.ts';
 import { assertTeamCanBill, estimateBagHours, memberTeam } from '../_shared/teams.ts';
@@ -42,9 +42,9 @@ Deno.serve(
     if (collect <= drop) throw new HttpError(400, 'bad_window');
     if (drop < Date.now() - 15 * 60_000) throw new HttpError(400, 'drop_in_past');
 
-    const spot = must(await db.from('spots').select('id, name, market_code').eq('id', body.spot_id).maybeSingle()) as any;
+    const spot = must(await db.from('spots').select('id, name, market_code, price_first_block').eq('id', body.spot_id).maybeSingle()) as any;
     if (!spot) throw new HttpError(404, 'not_found');
-    const m = await getMarket(db, spot.market_code);
+    const m = spotPricing(await getMarket(db, spot.market_code), spot);
     const hold = holdAmount(m, body.bags, drop, collect);
     const returnBase = safeAppReturn(body.return_base);
     const page = returnPageUrl();

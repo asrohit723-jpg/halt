@@ -2,7 +2,7 @@
 // The AI compares check-in and pickup photos (advisory: never blocks). On the last bag the payment is captured.
 import { aiImages, z as zz } from '../_shared/ai.ts';
 import { handler, HttpError, must, z } from '../_shared/http.ts';
-import { addEvent, bagPrice, getMarket, settleBooking, transition } from '../_shared/booking.ts';
+import { addEvent, bagPrice, getSpotMarket, settleBooking, transition } from '../_shared/booking.ts';
 import { decodePhoto, downloadPhotoB64, signedUrls, uploadPhoto } from '../_shared/photos.ts';
 
 const shape = {
@@ -74,7 +74,7 @@ Deno.serve(
     const concern = !!compare && (compare.same_bag === 'no' || compare.visible_change === 'major');
 
     const now = Date.now();
-    const m = await getMarket(db, b.market_code);
+    const m = await getSpotMarket(db, b.market_code, b.spot_id);
     const amount = bagPrice(m, bag.checked_in_at, now);
     await db
       .from('bags')

@@ -36,13 +36,11 @@ export default function Home() {
   const now = useNow();
   const [cat, setCat] = useState<Cat>('all');
 
-  const active = (bookings.data ?? []).find(
-    (b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000),
-  );
+  const active = (bookings.data ?? []).find((b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000));
   const list = nearby.spots.filter((s) => cat === 'all' || s.type === cat);
   const points: MapPoint[] = [
     ...list.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: 'spot' as const, pill: s.reviews ? `★ ${s.rating.toFixed(1)}` : s.name })),
-    ...(nearby.origin ? [{ id: 'me', lat: nearby.origin.lat, lng: nearby.origin.lng, label: 'You', kind: 'me' as const }] : []),
+    ...(nearby.origin ? [{ id: 'me', lat: nearby.origin.lat, lng: nearby.origin.lng, label: t('explore.you'), kind: 'me' as const }] : []),
   ];
   const openSpot = (id: string) => router.push({ pathname: '/spot/[id]', params: { id, browse: '1' } });
   const openMap = () => router.push({ pathname: '/explore-map', params: { cat } });
@@ -71,16 +69,26 @@ export default function Home() {
 
         {/* Search pill: tap to plan by place and time; the sparkle opens Ask Halt AI. */}
         <View style={[styles.search, shadow]}>
-          <Pressable onPress={() => router.push('/plan/new')} style={styles.searchMain} accessibilityRole="search" accessibilityLabel={t('explore.searchTitle')} testID="open-planner">
+          <Pressable
+            onPress={() => router.push('/plan/new')}
+            style={styles.searchMain}
+            accessibilityRole="search"
+            accessibilityLabel={t('explore.searchTitle')}
+            testID="open-planner">
             <Ionicons name="search" size={22} color={colors.text} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>{t('explore.searchTitle')}</Text>
               <Text style={{ fontSize: 13, color: colors.muted, marginTop: 1 }} numberOfLines={1}>
-                {t('explore.whereShort')} · {t('explore.whenShort')} · {t('explore.bagsShort')}
+                {t('explore.searchHint')}
               </Text>
             </View>
           </Pressable>
-          <Pressable onPress={() => router.push({ pathname: '/plan/new', params: { mode: 'ai' } })} style={styles.aiBtn} accessibilityRole="button" accessibilityLabel={t('explore.tabAi')} testID="open-ai">
+          <Pressable
+            onPress={() => router.push({ pathname: '/plan/new', params: { mode: 'ai' } })}
+            style={styles.aiBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('explore.tabAi')}
+            testID="open-ai">
             <Ionicons name="sparkles" size={18} color="#fff" />
           </Pressable>
         </View>
@@ -93,7 +101,11 @@ export default function Home() {
         ) : null}
 
         {/* Category chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: space.xl, marginHorizontal: -space.xl }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginTop: space.xl, marginHorizontal: -space.xl }}
+          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}>
           {CATS.map((c) => {
             const on = c.key === cat;
             return (
@@ -117,7 +129,7 @@ export default function Home() {
             {points.length ? (
               <Pressable onPress={openMap} accessibilityRole="button" accessibilityLabel={t('explore.openMap')} style={{ marginTop: space.lg }}>
                 <View pointerEvents="none">
-                  <Map points={points} height={180} focus />
+                  <Map points={points} height={300} focus />
                 </View>
                 <Glass style={styles.expand}>
                   <Ionicons name="expand" size={18} color={colors.text} />
@@ -125,14 +137,32 @@ export default function Home() {
               </Pressable>
             ) : null}
 
-            <View style={styles.listHead}>
-              <Text style={type.h2}>{title}</Text>
-              <Text style={type.small}>{t('explore.count', { count: list.length })}</Text>
-            </View>
+            {list.length || nearby.spots.length ? (
+              <View style={styles.listHead}>
+                <Text style={type.h2}>{title}</Text>
+                <Text style={type.small}>{t('explore.count', { count: list.length })}</Text>
+              </View>
+            ) : null}
             {list.length ? (
-              list.map((s) => <ExploreCard key={s.id} s={s} price={priceOf(s.market)} onPress={() => openSpot(s.id)} />)
-            ) : (
+              list.map((s) => <ExploreCard key={s.id} s={s} price={priceOf(s.market, s.price)} onPress={() => openSpot(s.id)} />)
+            ) : nearby.spots.length ? (
               <EmptyState icon="search-outline" text={t('explore.none')} />
+            ) : (
+              // No Halt spots in this city yet: say so plainly and invite local businesses to list.
+              <View style={styles.empty}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="storefront" size={34} color={colors.accent} />
+                </View>
+                <Text style={[type.h2, { textAlign: 'center' }]}>{t('explore.emptyTitle')}</Text>
+                <Text style={[type.body, { textAlign: 'center', color: colors.muted }]}>{t('explore.emptyText')}</Text>
+                <Pressable
+                  onPress={() => router.push(session ? '/host/onboarding' : { pathname: '/sign-in', params: { next: '/host/onboarding' } })}
+                  accessibilityRole="button"
+                  style={styles.emptyBtn}>
+                  <Ionicons name="add-circle-outline" size={18} color={colors.text} />
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{t('explore.listSpot')}</Text>
+                </Pressable>
+              </View>
             )}
             <View style={{ height: 60 }} />
           </>
@@ -169,10 +199,33 @@ const styles = StyleSheet.create({
   searchMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.xl, paddingVertical: space.md },
   aiBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   kicker: { fontSize: 13, fontWeight: '700', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: space.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    minHeight: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   expand: { position: 'absolute', right: 12, bottom: 28, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.sm, marginBottom: space.lg },
+  empty: { alignItems: 'center', gap: space.md, marginTop: space.xxl, paddingHorizontal: space.lg },
+  emptyIcon: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
+  emptyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: space.sm,
+    paddingHorizontal: 20,
+    minHeight: 48,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.text,
+  },
   floatWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   mapBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 20, minHeight: 48 },
 });

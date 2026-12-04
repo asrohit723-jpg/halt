@@ -256,7 +256,34 @@ export const PREVIEW_HOST_SPOT = {
   spot_private: { address: '12 Kamarajar Salai, Marina, Chennai 600005', phone: '+919840012345', storage_photo: null },
 };
 
-const guest = (id: string, name: string, o: Record<string, any>) => booking(id, S.marina, { traveller_first_name: name, traveller_id: `t-${id}`, ...o });
+const guest = (id: string, name: string, o: Record<string, any>, s: any = S.marina) => booking(id, s, { traveller_first_name: name, traveller_id: `t-${id}`, ...o });
+
+// A host with several stores: the second is live, the third is still waiting for approval.
+export const PREVIEW_HOST_SPOT_2 = {
+  ...PREVIEW_HOST_SPOT,
+  ...S.seaview,
+  capacity: 40,
+  held_outside_halt: 0,
+  rating_avg: 4.6,
+  rating_count: 12,
+  is_featured: false,
+  is_24h: true,
+  offer_text: null,
+  spot_hours: [],
+  spot_private: { address: '3 Kamarajar Salai, Chennai 600005', phone: '+919840099999', storage_photo: null },
+};
+export const PREVIEW_HOST_SPOT_3 = {
+  ...PREVIEW_HOST_SPOT,
+  ...S.beach,
+  status: 'pending',
+  capacity: 8,
+  held_outside_halt: 0,
+  rating_avg: null,
+  rating_count: 0,
+  is_featured: false,
+  spot_private: { address: '21 Lighthouse Road, Chennai 600004', phone: '+919840077777', storage_photo: null },
+};
+export const PREVIEW_HOST_SPOTS = [PREVIEW_HOST_SPOT, PREVIEW_HOST_SPOT_2, PREVIEW_HOST_SPOT_3];
 
 export const PREVIEW_HOST_BOOKINGS: any[] = [
   guest('h-req', 'Lukas', { status: 'reserved', host_response: 'none', bag_count: 1, drop_at: iso(now + 45 * 60_000), collect_by: iso(now + 6 * H), booking_code: 'R2D7KW' }),
@@ -270,6 +297,12 @@ export const PREVIEW_HOST_BOOKINGS: any[] = [
     collector_name: 'Sara',
     bags: [bag('h-in2', 1, 'HT-GUEGY8', 'Grey duffel bag', now - 3 * H, now - H), bag('h-in2', 2, 'HT-GDVWJV', 'Green suitcase', now - 3 * H)],
   }),
+];
+
+/** Sample guests for the second store (the third is pending and has none). */
+export const PREVIEW_HOST_BOOKINGS_2: any[] = [
+  guest('h2-req', 'Mei', { status: 'reserved', host_response: 'none', bag_count: 2, drop_at: iso(now + 30 * 60_000), collect_by: iso(now + 5 * H), booking_code: 'M3KP8D' }, S.seaview),
+  guest('h2-in', 'Tomas', { status: 'checked_in', bag_count: 1, checked_in_at: iso(now - 2 * H), collect_by: iso(now + 3 * H), booking_code: 'T7XB2C' }, S.seaview),
 ];
 
 export const PREVIEW_LEDGER = [
@@ -310,7 +343,7 @@ export async function previewFn(name: string, body: any): Promise<any> {
     case 'issue_pickup_code':
       return { code: '482913' };
     case 'my_spot':
-      return { spot: PREVIEW_HOST_SPOT, urls: {} };
+      return { spot: PREVIEW_HOST_SPOTS.find((x) => x.id === body?.spot_id) ?? PREVIEW_HOST_SPOT, urls: {} };
     case 'checkin_scan': {
       const byCode = PREVIEW_HOST_BOOKINGS.find((x) => x.booking_code === String(body.code ?? '').toUpperCase());
       if (byCode && body.purpose === 'checkin' && ['checked_in', 'partially_released'].includes(byCode.status)) {
@@ -318,7 +351,7 @@ export async function previewFn(name: string, body: any): Promise<any> {
       }
       const b = byCode ?? PREVIEW_HOST_BOOKINGS[body.purpose === 'release' ? 3 : 2];
       return {
-        booking: { id: b.id, booking_code: b.booking_code, first_name: b.traveller_first_name, collector_name: b.collector_name, bag_count: b.bag_count, pending_bag_count: null, status: b.status, collect_by: b.collect_by, drop_at: b.drop_at, release_verified: false, timezone: TZ },
+        booking: { id: b.id, booking_code: b.booking_code, first_name: b.traveller_first_name, collector_name: b.collector_name, bag_count: b.bag_count, pending_bag_count: null, status: b.status, collect_by: b.collect_by, drop_at: b.drop_at, release_verified: false, timezone: TZ, spot_id: b.spot_id, spot_name: b.spots?.name },
         bags: b.bags.map((g: any) => ({ ...g, checkin_url: null, pickup_url: null })),
       };
     }

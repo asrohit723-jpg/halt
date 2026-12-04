@@ -3,11 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { callFn } from './api';
 import { useAuth } from './auth';
 import { isConfigured, supabase } from './supabase';
+import { useApp } from './store';
 import {
   isPreview,
   PREVIEW_BOOKINGS,
   PREVIEW_EVENTS,
   PREVIEW_HOST_BOOKINGS,
+  PREVIEW_HOST_BOOKINGS_2,
+  PREVIEW_HOST_SPOTS,
   PREVIEW_MARKETS,
 } from './preview';
 
@@ -77,7 +80,7 @@ export function useWallet() {
 }
 
 export const BOOKING_SELECT =
-  '*, spots!bookings_spot_id_fkey(id, name, type, timezone, lat_approx, lng_approx, landmark, offer_text, is_24h, owner_id, market_code), bags(id, position, tag_code, description, checked_in_at, released_at, amount, ai_check, meter_sent_at)';
+  '*, spots!bookings_spot_id_fkey(id, name, type, timezone, lat_approx, lng_approx, landmark, offer_text, is_24h, owner_id, market_code, price_first_block), bags(id, position, tag_code, description, checked_in_at, released_at, amount, ai_check, meter_sent_at)';
 
 export interface Booking {
   id: string;
@@ -130,6 +133,7 @@ export interface Booking {
     is_24h: boolean;
     owner_id: string | null;
     market_code: string;
+    price_first_block?: number | null;
   };
   bags: {
     id: string;
@@ -245,12 +249,86 @@ export function useMarkets() {
   });
 }
 
-export function useHostSpot() {
+/** One of the host's stores, as listed in the store switcher. */
+export interface HostSpotItem {
+  id: string;
+  name: string;
+  type: string;
+  status: 'pending' | 'approved' | 'suspended';
+  storefront_photo: string | null;
+  capacity: number;
+  market_code: string;
+  timezone: string;
+  rating_avg: number | null;
+  rating_count: number;
+}
+
+/** Every store the signed-in host owns, oldest first (RLS lets an owner read their own rows). */
+export function useHostSpots() {
   const { session } = useAuth();
   return useQuery({
-    queryKey: ['host', 'spot', session?.user.id],
+    queryKey: ['host', 'spots', session?.user.id],
     enabled: !!session,
-    queryFn: () => callFn<{ spot: any; urls: Record<string, string> }>('my_spot', {}, { mutating: false }),
+    queryFn: async (): Promise<HostSpotItem[]> => {
+      if (isPreview()) return PREVIEW_HOST_SPOTS as unknown as HostSpotItem[];
+      const { data, error } = await supabase
+        .from('spots')
+        .select('id, name, type, status, storefront_photo, capacity, market_code, timezone, rating_avg, rating_count')
+        .eq('owner_id', session!.user.id)
+        .order('created_at');
+      if (error) throw error;
+      return (data ?? []) as HostSpotItem[];
+    },
+  });
+}
+
+/** The store the host is working in: the saved choice if it still exists, else the first one. */
+export function useSelectedSpotId(): string | undefined {
+  const saved = useApp((s) => s.hostSpotId);
+  const list = useHostSpots().data;
+  if (!list?.length) return undefined;
+  return list.some((x) => x.id === saved) ? (saved as string) : list[0].id;
+}
+
+/** Open and stored guests per store, for the switcher ("3 guests today"). One cheap query. */
+export function useHostSpotGuests(spotIds: string[]) {
+  return useQuery({
+    queryKey: ['host', 'guests', spotIds.join(',')],
+    enabled: spotIds.length > 1,
+    refetchInterval: 30_000,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const counts: Record<string, number> = {};
+      if (isPreview()) {
+        counts['s-marina'] = PREVIEW_HOST_BOOKINGS.length;
+        counts['s-seaview'] = PREVIEW_HOST_BOOKINGS_2.length;
+        return counts;
+      }
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('spot_id')
+        .in('spot_id', spotIds)
+        .in('status', ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay']);
+      if (error) throw error;
+      for (const r of data ?? []) counts[r.spot_id] = (counts[r.spot_id] ?? 0) + 1;
+      return counts;
+    },
+  });
+}
+
+/** The selected store in full (private data, signed photo URLs). Follows the store switcher. */
+export function useHostSpot() {
+  const { session } = useAuth();
+  const spots = useHostSpots();
+  const spotId = useSelectedSpotId();
+  // No store list yet: wait. A failed list falls back to the oldest store (my_spot's default).
+  const ready = spots.isSuccess || spots.isError;
+  return useQuery({
+    queryKey: ['host', 'spot', session?.user.id, spotId ?? null],
+    enabled: !!session && ready,
+    queryFn: () =>
+      spotId || spots.isError
+        ? callFn<{ spot: any; urls: Record<string, string> }>('my_spot', spotId ? { spot_id: spotId } : {}, { mutating: false })
+        : Promise.resolve({ spot: null, urls: {} }),
   });
 }
 
@@ -260,7 +338,7 @@ export function useHostBookings(spotId: string | undefined) {
     enabled: !!spotId,
     refetchInterval: 30_000,
     queryFn: async () => {
-      if (isPreview()) return PREVIEW_HOST_BOOKINGS as Booking[];
+      if (isPreview()) return (spotId === 's-seaview' ? PREVIEW_HOST_BOOKINGS_2 : spotId === 's-marina' ? PREVIEW_HOST_BOOKINGS : []) as Booking[];
       tickScheduler();
       const { data, error } = await supabase
         .from('bookings')

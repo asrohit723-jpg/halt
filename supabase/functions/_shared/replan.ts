@@ -44,6 +44,7 @@ export async function computeReplan(db: SupabaseClient, bookingId: string, reaso
     excludeSpotIds: [b.spot_id, ...(b.moved_from_spot_id ? [b.moved_from_spot_id] : [])],
     excludeBookingId: b.id,
     language,
+    hideDemo: !b.is_demo,
   });
   if (!cards.length) return null;
   const tz = cards[0].timezone;

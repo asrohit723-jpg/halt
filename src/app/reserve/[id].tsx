@@ -183,7 +183,7 @@ function Reserve() {
         <Text style={[type.body, { lineHeight: 24 }]}>
           {billTeam
             ? t('teams.noHold', { name: teamName })
-            : t('reserve.hold', { hold: money(card.hold, cur), from: money(plan.market.first_block_price * bags, cur), bags: t('common.bags', { count: bags }) })}
+            : t('reserve.hold', { hold: money(card.hold, cur), from: money((card.first_block_price ?? plan.market.first_block_price) * bags, cur), bags: t('common.bags', { count: bags }) })}
         </Text>
       </Section>
 

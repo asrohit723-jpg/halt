@@ -13,6 +13,17 @@ export interface MarketPricing {
   stripe_min_charge?: number; // minor units
 }
 
+/**
+ * The market's prices with the spot's own price applied. A host sets the first-block price per bag;
+ * the extra-hour rate, the daily cap and the host minimum scale by the same factor.
+ */
+export function spotPricing<M extends MarketPricing>(m: M, spot: { price_first_block?: number | null } | null | undefined): M {
+  const p = spot?.price_first_block;
+  if (!p || p === m.first_block_price) return m;
+  const f = p / m.first_block_price;
+  return { ...m, first_block_price: p, hourly_price: Math.round(m.hourly_price * f), daily_cap: Math.round(m.daily_cap * f), host_min_per_bag: Math.round(m.host_min_per_bag * f) };
+}
+
 const HOUR = 3_600_000;
 const DAY_HOURS = 24;
 

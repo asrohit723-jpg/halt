@@ -1,5 +1,5 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,8 +41,15 @@ export default function SignIn() {
   const [lang, setLang] = useState(i18n.language);
   const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [formY, setFormY] = useState(0);
 
   if (session) return <Redirect href={dest} />;
+
+  // Typing: slide the brand header away so the tabs, email, password and the button all sit above the keyboard.
+  function liftForm() {
+    setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY - insets.top - space.sm), animated: true }), Platform.OS === 'ios' ? 120 : 300);
+  }
 
   function switchMode(m: Mode) {
     setMode(m);
@@ -120,7 +127,7 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.accent }}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} {...keyboardScrollProps} showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.accent }}>
+      <ScrollView ref={scroller} contentContainerStyle={{ flexGrow: 1 }} {...keyboardScrollProps} showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.accent }}>
         {/* Brand header */}
         <View
           style={{
@@ -258,6 +265,7 @@ export default function SignIn() {
 
         {/* Form card */}
         <View
+          onLayout={(e) => setFormY(e.nativeEvent.layout.y)}
           style={[
             {
               flexGrow: 1,
@@ -298,6 +306,7 @@ export default function SignIn() {
                 returnKeyType="next"
                 submitBehavior="submit"
                 onSubmitEditing={() => emailRef.current?.focus()}
+                onFocus={liftForm}
                 testID="name"
               />
             ) : null}
@@ -316,6 +325,7 @@ export default function SignIn() {
               submitBehavior="submit"
               onSubmitEditing={() => passwordRef.current?.focus()}
               ref={emailRef}
+              onFocus={liftForm}
               testID="email"
             />
             <Field
@@ -332,6 +342,7 @@ export default function SignIn() {
               returnKeyType={mode === 'signin' ? 'go' : 'done'}
               onSubmitEditing={mode === 'signin' ? submit : undefined}
               ref={passwordRef}
+              onFocus={liftForm}
               testID="password"
               right={
                 <Pressable onPress={() => setShowPw(!showPw)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPw ? t('auth.hidePassword') : t('auth.showPassword')}>

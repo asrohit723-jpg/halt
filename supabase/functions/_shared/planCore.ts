@@ -2,7 +2,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import { aiText, asData, z } from './ai.ts';
-import { getMarket, spotsForFilter, type Market } from './booking.ts';
+import { getMarket, spotPricing, spotsForFilter, type Market } from './booking.ts';
 import { geocode, marketFor, travelMinutes, type Place } from './maps.ts';
 import { computeCollectBy, rollForwardIfPast, TRANSPORTS, type Transport } from './logic/collectBy.ts';
 import { parseInCode } from './logic/parseText.ts';
@@ -104,11 +104,15 @@ export interface PlanInput {
   dropAt: number;
   collectByOverride?: number | null;
   excludeSpotIds?: string[];
+  /** Leave out the made-up demo listings (signed-in accounts other than the demo account). */
+  hideDemo?: boolean;
   excludeBookingId?: string;
   language: string;
 }
 
 export interface SpotCard extends Candidate {
+  /** This spot's price for the first block, per bag (the host's own, or the market's). */
+  first_block_price: number;
   name: string;
   type: string;
   lat_approx: number;
@@ -146,7 +150,7 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
   };
   // Window for slot counting: from drop-off to the latest possible collect time.
   const spots = (await spotsForFilter(db, { bbox: union, market: market.code }, inp.dropAt, inp.departureAt)).filter(
-    (s) => !(inp.excludeSpotIds ?? []).includes(s.id),
+    (s) => !(inp.excludeSpotIds ?? []).includes(s.id) && !(inp.hideDemo && s.raw.is_demo),
   );
   if (!spots.length) return { market, cards: [] as SpotCard[], nearby: [] as SpotCard[], lastStop, lastToDep: null as number | null, tooLate: false };
 
@@ -195,7 +199,8 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
           has_offer: !!s.raw.offer_text,
           penalty_rate: st.n ? st.pen / st.n : 0,
           careful_rate: st.n ? st.careful / st.n : 0,
-          price: estimate(market, inp.bags, inp.dropAt, collectBy),
+          price: estimate(spotPricing(market, s.raw), inp.bags, inp.dropAt, collectBy),
+          first_block_price: spotPricing(market, s.raw).first_block_price,
           free_slots: f.freeSlots,
           closes_at: f.closesAt,
           to_departure_min: toDep[i],
@@ -211,7 +216,7 @@ export async function buildCandidates(db: SupabaseClient, inp: PlanInput) {
           offer_text: s.raw.offer_text,
           storefront_photo: s.raw.storefront_photo,
           timezone: s.timezone,
-          hold: holdAmount(market, inp.bags, inp.dropAt, collectBy),
+          hold: holdAmount(spotPricing(market, s.raw), inp.bags, inp.dropAt, collectBy),
           reasons: [],
           relaxed: slack < 60,
           closes_too_early: !f.ok,

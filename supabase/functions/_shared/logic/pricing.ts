@@ -87,6 +87,34 @@ export function applyCredits(amount: number, creditBalance: number): { fromCredi
   return { fromCredits, fromCard: amount - fromCredits };
 }
 
+// ---------------------------------------------------------------- Halt Coins
+// One coin is worth `coinValue` minor units of the market currency (₹1 = 100 paise, 1p = 1 penny).
+
+/** Coins needed to cover `amount` (rounded up: part of a coin counts as a coin). */
+export function coinsFor(amount: number, coinValue: number): number {
+  return Math.max(0, Math.ceil(amount / coinValue));
+}
+
+/** Money value of `coins`, never more than `cap` when given. */
+export function coinMoney(coins: number, coinValue: number, cap?: number): number {
+  const v = Math.max(0, coins) * coinValue;
+  return cap === undefined ? v : Math.min(v, cap);
+}
+
+/** Coins in a pack bought for `price`: 500+ coins get 5 % extra, 1000+ get 10 % extra. */
+export function packCoins(price: number, coinValue: number): number {
+  const base = Math.floor(price / coinValue);
+  const bonus = base >= 1000 ? 0.1 : base >= 500 ? 0.05 : 0;
+  return base + Math.floor(base * bonus);
+}
+
+export const REWARD_RATE = 0.05;
+
+/** Reward for a stay: 5 % of what was paid by card, in whole coins. */
+export function rewardCoins(paidByCard: number, coinValue: number): number {
+  return Math.max(0, Math.floor((paidByCard * REWARD_RATE) / coinValue));
+}
+
 /** Very small static table for approximate display-currency figures. Not used for money. */
 export const APPROX_RATES_PER_USD: Record<string, number> = {
   USD: 1,

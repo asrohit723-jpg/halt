@@ -287,13 +287,14 @@ export default function BookingScreen() {
             <Text style={[type.h3, { marginBottom: space.md }]}>{t('booking.released', { paid: money(b.final_amount, b.currency), hold: money(b.hold_amount, b.currency) })}</Text>
             {b.credits_used > 0 ? (
               <>
-                <KV k={t('booking.creditsLine')} v={money(b.credits_used, b.currency)} />
-                <KV k={t('booking.cardLine')} v={money(b.final_amount - b.credits_used, b.currency)} />
+                <KV k={b.coins_used ? t('wallet.coinsLine', { count: b.coins_used }) : t('booking.creditsLine')} v={money(b.credits_used, b.currency)} />
+                <KV k={t('booking.cardLine')} v={money(Math.max(0, b.final_amount - b.credits_used), b.currency)} />
               </>
             ) : null}
             {market ? <KV k={t('reserve.taxLine', { rate: Math.round(Number(market.tax_rate) * 100) })} v={money(taxPortion(b.final_amount, Number(market.tax_rate)), b.currency)} /> : null}
             <KV k={t('reserve.estimateTotal')} v={money(b.final_amount, b.currency)} strong />
             {capturedEv?.detail?.raised_to_minimum ? <Small>{t('booking.minCharge')}</Small> : null}
+            {b.coins_earned ? <Banner tone="success" icon="logo-bitcoin" text={t('wallet.earned', { count: b.coins_earned })} /> : null}
             {b.status === 'payment_failed' ? <Banner tone="danger" text={t('booking.paymentFailed')} /> : null}
             <View style={{ gap: space.sm, marginTop: space.lg }}>
               {!reviewed ? <Button title={t('booking.review')} onPress={() => router.push(`/review/${b.id}`)} icon="star-outline" /> : null}

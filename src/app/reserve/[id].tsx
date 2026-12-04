@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { router, Stack } from 'expo-router';
@@ -12,10 +13,11 @@ import { useProfile } from '@/lib/auth';
 import { durationMin, money, moneyWithApprox, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
 import { isPreview } from '@/lib/preview';
+import { useMarkets, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
-import { colors, space, type } from '@/lib/theme';
+import { colors, radius, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
-import { taxPortion } from '@shared/pricing.ts';
+import { coinsFor, taxPortion } from '@shared/pricing.ts';
 
 export default function Reserve() {
   const { t } = useTranslation();
@@ -28,6 +30,9 @@ export default function Reserve() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const now = useNow();
+  const wallet = useWallet();
+  const markets = useMarkets();
+  const [method, setMethod] = useState<'card' | 'coins'>('card');
 
   const header = (
     <Row style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm }}>
@@ -42,6 +47,10 @@ export default function Reserve() {
   const bags = plan.parsed.bags;
   const dropAt = Math.max(now, Date.parse(plan.parsed.drop_at));
   const stayMin = Math.max(60, Math.ceil((card.collect_by - dropAt) / 3_600_000) * 60);
+  const coinValue = (markets.data ?? []).find((m) => m.code === plan.market.code)?.coin_value ?? 100;
+  const have = wallet.data?.coins ?? 0;
+  const need = coinsFor(card.hold, coinValue);
+  const coinsCoverAll = method === 'coins' && have >= need;
 
   async function pay() {
     if (busy) return;
@@ -49,7 +58,7 @@ export default function Reserve() {
     setErr(null);
     try {
       const returnBase = Platform.OS === 'web' ? `${window.location.origin}/booking/` : Linking.createURL('booking/');
-      const res = await callFn<{ booking_id: string; url: string }>(
+      const res = await callFn<{ booking_id: string; url: string | null; paid_with: 'card' | 'coins' }>(
         'start_checkout',
         {
           spot_id: card!.id,
@@ -58,6 +67,7 @@ export default function Reserve() {
           collect_by: new Date(card!.collect_by).toISOString(),
           relaxed: !!card!.relaxed,
           return_base: returnBase,
+          use_coins: method === 'coins',
           plan: {
             departure: plan!.parsed.departure,
             departure_at: plan!.parsed.departure_at,
@@ -68,7 +78,9 @@ export default function Reserve() {
         },
         { requestId: requestId.current },
       );
-      if (isPreview()) {
+      if (isPreview() || res.paid_with === 'coins' || !res.url) {
+        qc.invalidateQueries({ queryKey: ['bookings'] });
+        qc.invalidateQueries({ queryKey: ['wallet'] });
         router.replace(`/booking/${res.booking_id}`);
         return;
       }
@@ -88,7 +100,7 @@ export default function Reserve() {
   }
 
   return (
-    <Screen edges={['top']} header={header} footer={<Button title={t('reserve.pay')} onPress={pay} loading={busy} testID="pay" icon="lock-closed" />}>
+    <Screen edges={['top']} header={header} footer={<Button title={coinsCoverAll ? t('wallet.payWithCoins') : t('reserve.pay')} onPress={pay} loading={busy} testID="pay" icon={coinsCoverAll ? 'logo-bitcoin' : 'lock-closed'} />}>
       <Stack.Screen options={{ headerShown: false }} />
       <Row style={{ gap: space.lg, alignItems: 'center' }}>
         <SpotPhoto uri={card.storefront_url} spotType={card.type} height={96} style={{ width: 110 }} />
@@ -114,6 +126,28 @@ export default function Reserve() {
         <KV k={t('reserve.estimate')} v={moneyWithApprox(card.price, cur, profile.data?.display_currency)} strong />
       </Section>
 
+      <Section title={t('wallet.payTitle')}>
+        <View style={{ gap: space.sm }}>
+          <PayOption
+            selected={method === 'card'}
+            icon="card-outline"
+            title={t('wallet.payCard')}
+            sub={t('wallet.payCardSub')}
+            onPress={() => setMethod('card')}
+            testID="pay-card"
+          />
+          <PayOption
+            selected={method === 'coins'}
+            icon="logo-bitcoin"
+            title={`${t('wallet.payCoins')} · ${t('wallet.coins', { count: have })}`}
+            sub={have <= 0 ? t('wallet.payCoinsNone') : have >= need ? t('wallet.payCoinsFull', { have, need }) : t('wallet.payCoinsPart', { have })}
+            onPress={() => setMethod('coins')}
+            disabled={have <= 0}
+            testID="pay-coins"
+          />
+        </View>
+      </Section>
+
       <Section title={t('reserve.howHold')}>
         <Text style={[type.body, { lineHeight: 24 }]}>
           {t('reserve.hold', { hold: money(card.hold, cur), from: money(plan.market.first_block_price * bags, cur), bags: t('common.bags', { count: bags }) })}
@@ -129,5 +163,49 @@ export default function Reserve() {
       {busy ? <Small style={{ marginTop: space.md }}>{t('reserve.opening')}</Small> : null}
       {err ? <Banner text={err} tone="danger" /> : null}
     </Screen>
+  );
+}
+
+function PayOption({
+  selected,
+  icon,
+  title,
+  sub,
+  onPress,
+  disabled,
+  testID,
+}: {
+  selected: boolean;
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  sub: string;
+  onPress: () => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        padding: space.lg,
+        borderRadius: radius.md,
+        borderWidth: selected ? 2 : 1,
+        borderColor: selected ? colors.ink : colors.border,
+        opacity: disabled ? 0.55 : 1,
+      }}>
+      <Ionicons name={icon} size={24} color={selected ? colors.ink : colors.muted} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={type.h3}>{title}</Text>
+        <Text style={[type.small, { lineHeight: 18 }]}>{sub}</Text>
+      </View>
+      <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.ink : colors.borderStrong} />
+    </Pressable>
   );
 }

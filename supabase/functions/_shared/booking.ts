@@ -6,7 +6,7 @@ import { cryptoProvider as _cp, idem, recordBagHours, stripe } from './stripe.ts
 import type { HoursRow } from './logic/hours.ts';
 import { localDateString, type SpotForFilter } from './logic/ranking.ts';
 import { normaliseBookingCode, signBookingQr, verifyBookingQr } from './logic/codes.ts';
-import { applyCredits, captureAmount, priceForBag, revenueSplit, type MarketPricing } from './logic/pricing.ts';
+import { captureAmount, coinMoney, coinsFor, priceForBag, revenueSplit, rewardCoins, type MarketPricing } from './logic/pricing.ts';
 import type { Transport } from './logic/collectBy.ts';
 import { SLOT_HOLDING_STATUSES } from './logic/slots.ts';
 void _cp;
@@ -17,6 +17,7 @@ export interface Market extends MarketPricing {
   safety_margin_min: number;
   photo_retention_days: number;
   credit_packs: number[];
+  coin_value: number;
   tax_label: string;
   default_timezone: string;
 }
@@ -151,6 +152,10 @@ export async function holdPayment(db: SupabaseClient, bookingId: string) {
 
 /** Cancels the card hold for a booking (cancel, reject without move, no-show, expiry). */
 export async function cancelHold(db: SupabaseClient, bookingId: string, reason: string) {
+  // Coins taken at booking go back to the wallet (no-op when the booking used none).
+  const refunded = await db.rpc('refund_booking_coins', { p_booking: bookingId });
+  if (refunded.error) console.warn('refund coins', refunded.error.message);
+  else if ((refunded.data as number) > 0) await addEvent(db, bookingId, 'coins_refunded', null, { coins: refunded.data });
   const p = await holdPayment(db, bookingId);
   if (!p?.stripe_payment_intent_id) {
     // No PaymentIntent yet (Checkout not completed): expire the Checkout Session instead.
@@ -197,17 +202,15 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
     0,
   );
 
-  // Credits (same currency only).
-  let fromCredits = 0;
-  if (b.traveller_id) {
-    const { data: bal } = await db.from('credit_balances').select('amount').eq('user_id', b.traveller_id).eq('currency', b.currency).maybeSingle();
-    fromCredits = applyCredits(total, bal?.amount ?? 0).fromCredits;
-    if (fromCredits > 0) {
-      const r = await db.rpc('credit_add', {
-        p_user: b.traveller_id, p_currency: b.currency, p_amount: -fromCredits, p_reason: 'booking', p_booking: bookingId, p_pi: null,
-      });
-      if (r.error) fromCredits = 0; // balance changed concurrently; charge the card instead
-    }
+  // Halt Coins, only when the traveller chose to pay with them: held coins first, then the wallet.
+  const cv = m.coin_value || 100;
+  let coinsUsed = 0;
+  let fromCredits = 0; // money value of the coins used
+  if (b.traveller_id && (b.use_coins || b.coins_held > 0)) {
+    const r = await db.rpc('settle_booking_coins', { p_booking: bookingId, p_need: coinsFor(total, cv) });
+    if (r.error) console.warn('settle coins', r.error.message);
+    else coinsUsed = r.data as number;
+    fromCredits = coinMoney(coinsUsed, cv, total);
   }
   let fromCard = total - fromCredits;
   const cap = captureAmount(m, fromCard);
@@ -220,10 +223,14 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
   let stripeFee = 0;
   const pi = hold?.stripe_payment_intent_id as string | undefined;
   try {
-    if (!pi) throw new Error('no payment intent');
     if (fromCard === 0) {
-      await stripe().paymentIntents.cancel(pi, {}, { idempotencyKey: idem(bookingId, 'cancel_covered') });
-      await db.from('payments').update({ status: 'canceled' }).eq('id', hold.id);
+      // Fully paid with coins: release the card hold if there is one.
+      if (pi) {
+        await stripe().paymentIntents.cancel(pi, {}, { idempotencyKey: idem(bookingId, 'cancel_covered') });
+        await db.from('payments').update({ status: 'canceled' }).eq('id', hold.id);
+      }
+    } else if (!pi) {
+      throw new Error('no payment intent');
     } else {
       const onHold = Math.min(fromCard, hold.held_amount);
       const res = await stripe().paymentIntents.capture(
@@ -283,7 +290,15 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
   } else {
     await transition(db, bookingId, 'released');
     await db.from('bookings').update({ final_amount: total, credits_used: fromCredits, released_at: now }).eq('id', bookingId);
-    await addEvent(db, bookingId, 'payment_captured', actorId, { amount: captured, credits: fromCredits, raised_to_minimum: raisedToMinimum });
+    await addEvent(db, bookingId, 'payment_captured', actorId, { amount: captured, credits: fromCredits, coins: coinsUsed, raised_to_minimum: raisedToMinimum });
+  }
+
+  // Reward: 5 % back in coins on what was paid by card.
+  let coinsEarned = 0;
+  if (!failed && b.traveller_id && captured > 0) {
+    const r = await db.rpc('reward_booking_coins', { p_booking: bookingId, p_coins: rewardCoins(captured, cv) });
+    if (r.error) console.warn('reward coins', r.error.message);
+    else coinsEarned = r.data as number;
   }
 
   // Usage meter (bag-hours) tied to the Stripe Customer.
@@ -295,6 +310,8 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
   return {
     total,
     from_credits: fromCredits,
+    coins_used: coinsUsed,
+    coins_earned: coinsEarned,
     from_card: failed ? 0 : fromCard,
     captured,
     hold: b.hold_amount,

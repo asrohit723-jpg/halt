@@ -11,10 +11,9 @@ import i18n, { LANGUAGES } from '@/i18n';
 import { callFn } from '@/lib/api';
 import { updateProfile, useAuth, useProfile } from '@/lib/auth';
 import { confirmAsync } from '@/lib/confirm';
-import { money } from '@/lib/format';
 import { switchMode } from '@/lib/mode';
 import { usePreview } from '@/lib/preview';
-import { useCredits } from '@/lib/queries';
+import { useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
@@ -25,7 +24,7 @@ export default function Profile() {
   const { t } = useTranslation();
   const { session } = useAuth();
   const profile = useProfile();
-  const credits = useCredits();
+  const wallet = useWallet();
   const qc = useQueryClient();
   const { setLanguage, setDisplayCurrency } = useApp();
   const [err, setErr] = useState<string | null>(null);
@@ -33,7 +32,6 @@ export default function Profile() {
   const uid = session?.user.id;
   const lang = profile.data?.language ?? i18n.language;
   const cur = profile.data?.display_currency ?? null;
-  const balance = (credits.data ?? []).filter((c) => c.amount > 0);
 
   async function changeLang(code: string) {
     i18n.changeLanguage(code);
@@ -84,8 +82,8 @@ export default function Profile() {
           accessibilityRole="button"
           style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.lg }}>
           <View style={{ flex: 1 }}>
-            <Text style={type.h3}>{t('profile.credits')}</Text>
-            <Small>{balance.length ? balance.map((c) => money(c.amount, c.currency)).join(' · ') : t('profile.creditsNote')}</Small>
+            <Text style={type.h3}>{t('wallet.title')}</Text>
+            <Small>{t('wallet.coins', { count: wallet.data?.coins ?? 0 })}</Small>
           </View>
           <Ionicons name="wallet-outline" size={36} color={colors.accent} />
         </Pressable>

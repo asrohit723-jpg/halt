@@ -41,13 +41,14 @@ async function handle(event: Stripe.Event) {
       } else if (kind === 'credit_pack' && s.payment_status === 'paid') {
         const userId = s.metadata?.user_id;
         const amount = parseInt(s.metadata?.amount ?? '0', 10);
+        const coins = parseInt(s.metadata?.coins ?? '0', 10);
         const currency = s.metadata?.currency;
         const pi = typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id;
-        if (userId && amount > 0 && currency && pi) {
+        if (userId && amount > 0 && coins > 0 && currency && pi) {
           // The unique index on (stripe_payment_intent_id) for top-ups makes this idempotent.
           const exists = await db.from('credit_transactions').select('id').eq('stripe_payment_intent_id', pi).eq('reason', 'top_up').maybeSingle();
           if (!exists.data) {
-            await db.rpc('credit_add', { p_user: userId, p_currency: currency, p_amount: amount, p_reason: 'top_up', p_booking: null, p_pi: pi });
+            await db.rpc('credit_add', { p_user: userId, p_currency: 'HLC', p_amount: coins, p_reason: 'top_up', p_booking: null, p_pi: pi });
           }
           await db.from('payments').update({ status: 'succeeded', stripe_payment_intent_id: pi, captured_amount: amount }).eq('stripe_checkout_session_id', s.id);
         }

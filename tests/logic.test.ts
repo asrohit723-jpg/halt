@@ -9,6 +9,10 @@ import {
 import {
   applyCredits,
   captureAmount,
+  coinMoney,
+  coinsFor,
+  packCoins,
+  rewardCoins,
   holdAmount,
   priceForBag,
   revenueSplit,
@@ -82,6 +86,18 @@ describe('pricing', () => {
     expect(captureAmount(IN, 1000)).toEqual({ amount: 5000, raisedToMinimum: true });
     expect(applyCredits(29800, 50000)).toEqual({ fromCredits: 29800, fromCard: 0 });
     expect(applyCredits(29800, 20000)).toEqual({ fromCredits: 20000, fromCard: 9800 });
+  });
+  it('converts Halt Coins', () => {
+    expect(coinsFor(19900, 100)).toBe(199); // ₹199 = 199 coins
+    expect(coinsFor(19950, 100)).toBe(200); // part of a coin counts as a coin
+    expect(coinsFor(900, 1)).toBe(900); // £9 = 900 coins
+    expect(coinMoney(200, 100, 19950)).toBe(19950);
+    expect(packCoins(10000, 100)).toBe(100);
+    expect(packCoins(50000, 100)).toBe(525);
+    expect(packCoins(100000, 100)).toBe(1100);
+    expect(packCoins(500, 1)).toBe(525);
+    expect(rewardCoins(19900, 100)).toBe(9); // 5 % of ₹199
+    expect(rewardCoins(0, 100)).toBe(0);
   });
 });
 

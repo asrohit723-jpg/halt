@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next';
 import ManualForm from '@/components/ManualForm';
 import PreviewBanner from '@/components/PreviewBanner';
 import { Banner, ErrorState, Feature, LinkText, ProgressLine, Row, Screen, Section, SpotPhoto, StatusChip } from '@/components/ui';
-import { money, time } from '@/lib/format';
+import { time } from '@/lib/format';
 import { usePlanner, type PlanFields } from '@/lib/planner';
 import { useProfile } from '@/lib/auth';
-import { useCredits, useMyBookings } from '@/lib/queries';
+import { useMyBookings, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
@@ -24,13 +24,13 @@ export default function Home() {
   const [manual, setManual] = useState(false);
   const planner = usePlanner();
   const bookings = useMyBookings();
-  const credits = useCredits();
+  const wallet = useWallet();
   const profile = useProfile();
   const now = useNow();
   const active = (bookings.data ?? []).find(
     (b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000),
   );
-  const balance = (credits.data ?? []).filter((c) => c.amount > 0);
+  const coins = wallet.data?.coins ?? 0;
   const examples = [t('home.example1'), t('home.example2'), t('home.example3')];
 
   async function find(fields?: PlanFields) {
@@ -47,10 +47,10 @@ export default function Home() {
         <Text style={[type.small, { fontWeight: '600', color: colors.text }]}>
           {profile.data?.name ? t('home.hi', { name: profile.data.name }) : 'Halt'}
         </Text>
-        {balance.length ? (
+        {wallet.data ? (
           <Pressable onPress={() => router.push('/credits')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Ionicons name="wallet-outline" size={16} color={colors.text} />
-            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{balance.map((c) => money(c.amount, c.currency)).join(' · ')}</Text>
+            <Ionicons name="logo-bitcoin" size={16} color={colors.accent} />
+            <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{t('wallet.coins', { count: coins })}</Text>
           </Pressable>
         ) : null}
       </Row>

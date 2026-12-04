@@ -180,6 +180,56 @@ describe('custody events are append-only', () => {
   });
 });
 
+describe('Halt Coins wallet', () => {
+  const coins = async (u: string) =>
+    (await db.query<{ amount: number }>(`select amount from credit_balances where user_id = $1 and currency = 'HLC'`, [u])).rows[0]?.amount ?? 0;
+
+  const paid = async (day: number) => {
+    const b = await reserve(B, 1, ist(day, '19:00'), ist(day, '20:00'), spot2);
+    await db.query(`select booking_transition($1, 'reserved')`, [b.id]);
+    return b;
+  };
+
+  it('gives 50 welcome coins on sign-up', async () => {
+    expect(await coins(B)).toBe(50);
+  });
+  it('holds coins for a booking, refuses more than the wallet, refunds once', async () => {
+    const b = await paid(21);
+    await expect(db.query(`select hold_booking_coins($1, 999)`, [b.id])).rejects.toThrow(/not_enough_coins/);
+    await db.query(`select hold_booking_coins($1, 40)`, [b.id]);
+    await db.query(`select hold_booking_coins($1, 40)`, [b.id]); // retried: no second debit
+    expect(await coins(B)).toBe(10);
+    expect((await db.query<{ n: number }>(`select refund_booking_coins($1) as n`, [b.id])).rows[0].n).toBe(40);
+    expect((await db.query<{ n: number }>(`select refund_booking_coins($1) as n`, [b.id])).rows[0].n).toBe(0);
+    expect(await coins(B)).toBe(50);
+  });
+  it('settles from held coins plus the wallet and returns the unused part', async () => {
+    const b = await paid(22);
+    await db.query(`select hold_booking_coins($1, 30)`, [b.id]);
+    expect(await coins(B)).toBe(20);
+    // Needs 45: 30 held + 15 from the wallet.
+    expect((await db.query<{ n: number }>(`select settle_booking_coins($1, 45) as n`, [b.id])).rows[0].n).toBe(45);
+    expect(await coins(B)).toBe(5);
+    expect((await db.query<{ n: number }>(`select settle_booking_coins($1, 45) as n`, [b.id])).rows[0].n).toBe(45); // idempotent
+    expect(await coins(B)).toBe(5);
+
+    const c = await paid(23);
+    await db.query(`select credit_add($1, 'HLC', 95, 'top_up', null, null)`, [B]);
+    await db.query(`select hold_booking_coins($1, 60)`, [c.id]);
+    // Needs only 25 of the 60 held: 35 go back.
+    expect((await db.query<{ n: number }>(`select settle_booking_coins($1, 25) as n`, [c.id])).rows[0].n).toBe(25);
+    expect(await coins(B)).toBe(75);
+  });
+  it('rewards a booking once, and only the service role may move coins', async () => {
+    const b = await paid(24);
+    await db.query(`select reward_booking_coins($1, 9)`, [b.id]);
+    await db.query(`select reward_booking_coins($1, 9)`, [b.id]);
+    expect(await coins(B)).toBe(84);
+    await expect(as(B, `select hold_booking_coins('${b.id}', 1)`)).rejects.toThrow(/permission denied/);
+    await expect(as(B, `select reward_booking_coins('${b.id}', 100)`)).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe('row level security', () => {
   it('a second user cannot read the first user’s booking, plan or private spot data', async () => {
     const own = await as(A, 'select id from bookings');

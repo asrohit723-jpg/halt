@@ -14,7 +14,7 @@ One codebase runs on **iOS**, **Android** and the **web** (Expo SDK 58).
 4. **Shared logic** (`supabase/functions/_shared/logic`): pricing, collect-by, opening hours with midnight spill, slots, QR signing, pickup codes, state machine, ranking. Used by the functions, the app and the tests.
 5. **Atomic reservation** in one Postgres function (`reserve_booking`) that locks the spot row and re-checks hours and slots.
 6. **State machine** enforced by a trigger on `bookings.status`; `custody_events` is append-only.
-7. **Payments:** Stripe-hosted Checkout with manual capture (hold at booking, exact capture at pickup), webhooks, saved card for overages, credits, Billing meter events.
+7. **Payments:** Stripe-hosted Checkout with manual capture (hold at booking, exact capture at pickup), webhooks, saved card for overages, the Halt Coins wallet, Billing meter events.
 8. **AI:** Gemini (text + images) with Groq as text fallback and a code fallback for every AI step; every output validated with zod.
 9. **Maps:** one `maps` module per side. Google when keys exist, otherwise OpenStreetMap (Photon geocoding, straight-line × 1.4 travel time, Leaflet/Apple Maps display).
 10. **Scheduler** (`scheduler` function, every 5 min via pg_cron, or opportunistically from the app) expires holds, completes idle check-ins, clears flags, releases payouts and deletes old photos.
@@ -99,22 +99,27 @@ Until the Supabase keys are in `.env`, the sign-in screen offers **Preview as a 
 
 ## Running the demo
 
-Demo builds (`EXPO_PUBLIC_DEMO_MODE=true`) show **Demo traveller (Anna)** and **Demo host (Marina Café)** on the sign-in screen. Anna's profile is German with a EUR display currency. Print tags with `npm run tags` and open `scripts/print-tags.html`.
+**Sign in:** passwordless. **Sign up** asks for a name, an email and the terms; **Sign in** asks for the email. Either way Supabase emails a one-time code and the app verifies it (`signInWithOtp` + `verifyOtp`). The email templates must contain `{{ .Token }}` (Supabase dashboard → Authentication → Emails → *Magic link* and *Confirm signup*). Supabase's built-in mailer only sends a few emails an hour; for more, add your own SMTP under Authentication → SMTP settings. Print tags with `npm run tags` and open `scripts/print-tags.html`.
 
-**Demo data:** run `npm run demo:reset` on demo morning and after every rehearsal, **before** opening the app. It clears Anna's rehearsal bookings and credits and rebuilds the stage: Anna has three reviewed past trips (London, Chennai Central, Sea View Hotel); Marina Café has payouts for every past stay, a few stays this month, one guest storing 2 bags and one arriving later today, and no open requests, so Anna's live booking is the one the host accepts. Times are relative to when you run it.
+**Demo data, for one account only:** set `OWNER_EMAIL` in `.env` and run `npm run demo:reset` on demo morning and after every rehearsal, **before** opening the app. Nobody else gets demo data. It removes every demo booking in the database and rebuilds the stage for the owner's account (creating it if needed; sign in with the emailed code):
 
-1. Anna types: *"2 Taschen, Inlandsflug ab Flughafen Chennai um 21 Uhr, erst Kapaleeshwarar-Tempel, dann Marina Beach"*.
+- **As a traveller:** 16 past trips in Chennai and London with bags, timelines, receipts and reviews, and a Halt Coins wallet (welcome bonus, a bought pack, 5 % rewards, two stays paid partly with coins).
+- **As a host:** the owner hosts Marina Café, with about three months of guests, reviews and payouts (paid, available, on hold), three guests storing bags today, guests arriving later, and no open requests, so the live booking is the one to accept.
+
+The owner's profile is a demo profile, so rehearsal bookings are cleared by the next run and **Demo: move check-in back 6 hours** works. Use two phones signed in to the same account: one in traveller mode, one in host mode (Profile → Switch to hosting). Times are relative to when you run it.
+
+1. The traveller types: *"2 bags, domestic flight from Chennai airport at 9 pm, first Kapaleeshwarar temple, then Marina Beach"* (or the same in German, Hindi or Tamil).
 2. The chips fill in; **Collect bags by** shows the breakdown. Results pick "near last stop" with Marina Café first.
 3. **See all nearby** → the beach shop that closes at 7 PM shows the warning.
-4. **Reserve → Pay** with `4242 4242 4242 4242`. The Stripe dashboard shows an uncaptured hold.
-5. Host: **Accept** on Today. Anna's card flips to Confirmed.
-6. Host: **Scan** Anna's QR, point the camera at each tagged bag (auto-capture, AI description). Anna's timeline updates live.
-7. On Anna's booking: **Demo: move check-in back 6 hours** → running price ₹298.
-8. Anna: **Show pickup code**. Host scans, types the code, points the camera at both bags (AI compare).
-9. Stripe captures ₹298; host sees "Released. You earned ₹149."
-10. Anna rates and tags "careful"; the café's summary updates.
+4. **Reserve**: choose **Card** (default) and pay with `4242 4242 4242 4242`; the Stripe dashboard shows an uncaptured hold. Or choose **Halt Coins**: if the wallet covers the hold, no card is needed.
+5. Host phone: **Accept** on Today. The traveller's card flips to Confirmed.
+6. Host: **Scan** the traveller's QR, point the camera at each tagged bag (auto-capture, AI description). The traveller's timeline updates live.
+7. On the booking: **Demo: move check-in back 6 hours** → running price ₹298.
+8. Traveller: **Show pickup code**. Host scans, types the code, points the camera at both bags (AI compare).
+9. Stripe captures ₹298 (or coins pay it); host sees "Released. You earned ₹149." A card stay earns 5 % back in coins.
+10. The traveller rates and tags "careful"; the café's summary updates.
 
-Second run: Profile → Credits → buy ₹500, book again, host taps **Reject**, Anna taps **Move my booking here**, release, and the receipt shows the credits split.
+Second run: Profile → Halt Wallet → buy 525 coins for ₹500, book again with **Halt Coins**, host taps **Reject**, the traveller taps **Move my booking here**, release, and the receipt shows the coins used and the unused coins come back.
 
 ## How we use AI
 
@@ -147,7 +152,7 @@ Safety rules stay in code: the AI chooses among candidates that already passed t
 | Radar (default rules) | Blocks card testing and fraud |
 | Connect (P1) | Pays the host's share, keeps our commission — not built yet; earnings stay in the in-app ledger |
 
-**About Halt Credits:** credits are an in-app ledger (`credit_balances`, `credit_transactions`) funded through Stripe Checkout. They are not Stripe Billing credits. At release, credits in the booking's currency are used first and only the remainder is captured; if credits cover everything, the hold is cancelled.
+**About Halt Coins:** the wallet is reward points, not the main way to pay. Card through Stripe Checkout is the default and always available. Travellers get 50 coins on sign-up and 5 % back in coins on what they pay by card, and can buy packs through Stripe Checkout (100 / 525 / 1100 coins). One coin is worth ₹1 in India and 1p in the UK (`markets.coin_value`). When a traveller picks **Halt Coins** at booking and the wallet covers the hold, the coins are held and no card is needed; otherwise the card hold is placed as usual and coins are used first at pickup. Unused coins return at pickup, and all held coins return on cancel, reject, expiry or no-show. Coins live in `credit_balances` / `credit_transactions` under the pseudo-currency `HLC`; every change goes through a locked SQL function (`hold_booking_coins`, `settle_booking_coins`, `refund_booking_coins`, `reward_booking_coins`). The café's share is the same whichever way the traveller pays.
 
 ## Tests
 

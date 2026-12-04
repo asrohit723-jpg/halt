@@ -1,8 +1,10 @@
 // start_checkout: atomic slot lock (pending_payment, 10 min) + Stripe Checkout with manual capture.
+// With use_coins: if the wallet covers the whole hold, the coins are taken now and no card is needed;
+// otherwise the card hold works as usual and coins are used first at pickup.
 import { handler, HttpError, must, rateLimit, z } from '../_shared/http.ts';
-import { getMarket } from '../_shared/booking.ts';
+import { addEvent, getMarket, transition } from '../_shared/booking.ts';
 import { ensureCustomer, idem, returnPageUrl, safeAppReturn, stripe } from '../_shared/stripe.ts';
-import { holdAmount } from '../_shared/logic/pricing.ts';
+import { coinsFor, holdAmount } from '../_shared/logic/pricing.ts';
 
 const Place = z.object({ name: z.string().max(120), lat: z.number(), lng: z.number() });
 
@@ -13,6 +15,7 @@ const shape = {
   collect_by: z.iso.datetime({ offset: true }),
   relaxed: z.boolean().optional(),
   return_base: z.string().max(300),
+  use_coins: z.boolean().optional(),
   plan: z
     .object({
       departure: Place.nullable().optional(),
@@ -64,6 +67,22 @@ Deno.serve(
     }
     const b = booking as any;
 
+    if (body.use_coins) {
+      const need = coinsFor(hold, m.coin_value || 100);
+      const { data: bal } = await db.from('credit_balances').select('amount').eq('user_id', user.id).eq('currency', 'HLC').maybeSingle();
+      if ((bal?.amount ?? 0) >= need) {
+        const r = await db.rpc('hold_booking_coins', { p_booking: b.id, p_coins: need });
+        if (!r.error) {
+          await transition(db, b.id, 'reserved');
+          await db.from('bookings').update({ expires_at: null }).eq('id', b.id);
+          await addEvent(db, b.id, 'paid', user.id, { coins: need });
+          return { booking_id: b.id, booking_code: b.booking_code, url: null, paid_with: 'coins', coins: need, hold, currency: m.currency };
+        }
+      }
+      // Not enough coins for the whole hold: card hold now, coins first at pickup.
+      await db.from('bookings').update({ use_coins: true }).eq('id', b.id);
+    }
+
     const customer = await ensureCustomer(db, user.id, user.email);
     const ret = (extra: string) => `${page}?booking=${b.id}${extra}&app=${encodeURIComponent(returnBase)}`;
     const session = await stripe().checkout.sessions.create(
@@ -98,6 +117,6 @@ Deno.serve(
       booking_id: b.id, user_id: user.id, stripe_checkout_session_id: session.id, kind: 'hold', status: 'created',
       held_amount: hold, currency: m.currency,
     });
-    return { booking_id: b.id, booking_code: b.booking_code, url: session.url, hold, currency: m.currency };
+    return { booking_id: b.id, booking_code: b.booking_code, url: session.url, paid_with: 'card', hold, currency: m.currency };
   }),
 );

@@ -249,8 +249,8 @@ export const PREVIEW_LEDGER = [
 ];
 
 export const PREVIEW_MARKETS = [
-  { code: 'IN', currency: 'INR', first_block_price: 4900, first_block_hours: 2, hourly_price: 2500, daily_cap: 19900, host_min_per_bag: 2500, tax_rate: 0.18, stripe_min_charge: 50, credit_packs: [50000, 100000] },
-  { code: 'GB', currency: 'GBP', first_block_price: 300, first_block_hours: 2, hourly_price: 150, daily_cap: 900, host_min_per_bag: 150, tax_rate: 0.2, stripe_min_charge: 30, credit_packs: [500, 1000] },
+  { code: 'IN', currency: 'INR', first_block_price: 4900, first_block_hours: 2, hourly_price: 2500, daily_cap: 19900, host_min_per_bag: 2500, tax_rate: 0.18, stripe_min_charge: 50, credit_packs: [10000, 50000, 100000], coin_value: 100 },
+  { code: 'GB', currency: 'GBP', first_block_price: 300, first_block_hours: 2, hourly_price: 150, daily_cap: 900, host_min_per_bag: 150, tax_rate: 0.2, stripe_min_charge: 30, credit_packs: [100, 500, 1000], coin_value: 1 },
 ];
 
 export const PREVIEW_PROFILE = {

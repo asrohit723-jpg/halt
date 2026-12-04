@@ -11,16 +11,39 @@ import {
   PREVIEW_MARKETS,
 } from './preview';
 
-export function useCredits() {
+export interface CoinTx {
+  id: string;
+  amount: number;
+  reason: string;
+  booking_id: string | null;
+  created_at: string;
+}
+
+/** Halt Coins: the wallet balance and its latest movements. */
+export function useWallet() {
   const { session } = useAuth();
   return useQuery({
-    queryKey: ['credits', session?.user.id],
+    queryKey: ['wallet', session?.user.id],
     enabled: !!session,
     queryFn: async () => {
-      if (isPreview()) return [{ currency: 'INR', amount: 30000 }];
-      const { data, error } = await supabase.from('credit_balances').select('currency, amount');
-      if (error) throw error;
-      return (data ?? []) as { currency: string; amount: number }[];
+      if (isPreview()) {
+        const at = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+        return {
+          coins: 320,
+          history: [
+            { id: 'p3', amount: 15, reason: 'reward', booking_id: null, created_at: at(4) },
+            { id: 'p2', amount: 255, reason: 'top_up', booking_id: null, created_at: at(12) },
+            { id: 'p1', amount: 50, reason: 'welcome', booking_id: null, created_at: at(40) },
+          ] as CoinTx[],
+        };
+      }
+      const [bal, tx] = await Promise.all([
+        supabase.from('credit_balances').select('amount').eq('currency', 'HLC').maybeSingle(),
+        supabase.from('credit_transactions').select('id, amount, reason, booking_id, created_at').eq('currency', 'HLC').order('created_at', { ascending: false }).limit(60),
+      ]);
+      if (bal.error) throw bal.error;
+      if (tx.error) throw tx.error;
+      return { coins: (bal.data?.amount as number | undefined) ?? 0, history: (tx.data ?? []) as CoinTx[] };
     },
   });
 }
@@ -52,6 +75,10 @@ export interface Booking {
   final_amount: number | null;
   currency: string;
   credits_used: number;
+  use_coins?: boolean;
+  coins_held?: number;
+  coins_used?: number;
+  coins_earned?: number;
   collector_name: string | null;
   late_eta: string | null;
   host_wait_until: string | null;

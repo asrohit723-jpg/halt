@@ -1,13 +1,19 @@
-// Demo data for the demo script (PRD section 14): a lived-in traveller (Anna) and host (Marina Café).
-// Run it on demo morning, after `node scripts/seed.mjs` has run once:  npm run demo:reset
+// Demo data, for one account only: the owner's (OWNER_EMAIL in .env). Nobody else gets demo data.
+//   npm run demo:reset
 // Safe to re-run. Each run:
-//   1. Clears Anna's bookings, credits, cached plans and any block, and resets Marina Café's day switches,
-//      so rehearsal bookings never show up in the demo.
-//   2. Anna: three past trips (London, Chennai Central, Sea View Hotel) with bags, timeline, receipts and her reviews.
-//   3. Marina Café: earnings for every released booking (paid / available / on hold by age), a few stays
-//      earlier this month, and today: one guest storing 2 bags and one guest arriving later.
-//      "New requests" stays empty so Anna's live booking is the one the host accepts.
-// Times are relative to now, so run it within a few hours of the demo.
+//   1. Removes every demo booking in the database (bookings marked is_demo, with their bags, timeline,
+//      reviews, payments and earnings) and the owner's wallet history, so rehearsals start clean.
+//      Real bookings (is_demo = false) are never touched.
+//   2. Creates the owner's account if it does not exist yet (they sign in with an emailed code),
+//      makes them the host of Marina Café, and marks their profile as a demo profile, so bookings they
+//      make while rehearsing are cleared by the next run.
+//   3. Owner as a traveller: 16 past trips in Chennai and London with bags, timelines, receipts,
+//      reviews, and a Halt Coins wallet (welcome bonus, a bought pack, rewards, two stays paid partly
+//      with coins).
+//   4. Owner as a host (Marina Café): about three months of guests with reviews and earnings
+//      (paid / available / on hold by age), and today: guests storing bags and guests arriving later.
+//      "New requests" stays empty so the live booking in the demo is the one to accept.
+// Times are relative to now, so run it on demo morning.
 import { createClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -22,8 +28,13 @@ for (const f of ['.env', '.env.local']) {
 }
 const url = process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const OWNER = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
 if (!url || !key) {
   console.error('Set EXPO_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.');
+  process.exit(1);
+}
+if (!OWNER) {
+  console.error('Set OWNER_EMAIL in .env: the one account that gets demo data.');
   process.exit(1);
 }
 const db = createClient(url, key, { auth: { persistSession: false } });
@@ -35,29 +46,43 @@ function check(res, what) {
   }
   return res.data;
 }
+async function insertAll(table, rows) {
+  for (let i = 0; i < rows.length; i += 400) check(await db.from(table).insert(rows.slice(i, i + 400)), table);
+}
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const now = Date.now();
 const iso = (t) => new Date(t).toISOString();
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// Same numbers on every run (the times move with "now").
+let seed = 20261205;
+const rnd = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const randInt = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
 const randCode = () => Array.from({ length: 6 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
 
 // ------------------------------------------------------------------ lookups
 const users = check(await db.auth.admin.listUsers({ page: 1, perPage: 1000 }), 'users').users;
-const uid = (email) => {
-  const u = users.find((x) => x.email === email);
-  if (!u) {
-    console.error(`✗ ${email} not found. Run node scripts/seed.mjs first.`);
-    process.exit(1);
-  }
-  return u.id;
-};
-const anna = uid('anna@demo.halt.app');
-const marina = uid('marina@demo.halt.app');
-const guestA = uid('reviewer1@demo.halt.app');
-const guestB = uid('reviewer2@demo.halt.app');
-const guestPool = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => uid(`reviewer${i}@demo.halt.app`));
+let owner = users.find((u) => u.email?.toLowerCase() === OWNER)?.id;
+if (!owner) {
+  const created = check(
+    await db.auth.admin.createUser({ email: OWNER, email_confirm: true, user_metadata: { name: 'Rohit', terms_accepted: true, language: 'en' } }),
+    'create owner',
+  );
+  owner = created.user.id;
+  console.log(`✓ created the account ${OWNER} (sign in with the emailed code)`);
+}
+const guestPool = users.filter((u) => /^reviewer\d+@demo\.halt\.app$/.test(u.email ?? '')).map((u) => u.id);
+if (guestPool.length === 0) {
+  console.error('✗ guest accounts not found. Run node scripts/seed.mjs first.');
+  process.exit(1);
+}
 
 const spots = check(await db.from('spots').select('id, name, owner_id, market_code, timezone'), 'spots');
 const spot = (name) => {
@@ -70,6 +95,7 @@ const spot = (name) => {
 };
 const marinaCafe = spot('Marina Café');
 const markets = Object.fromEntries(check(await db.from('markets').select('*'), 'markets').map((m) => [m.code, m]));
+const coinValue = (m) => m.coin_value ?? (m.currency === 'GBP' ? 1 : 100);
 
 // Same rules as supabase/functions/_shared/logic/pricing.ts.
 function priceForBag(m, ms) {
@@ -85,42 +111,51 @@ function hostShare(m, total, bags) {
 }
 
 // ------------------------------------------------------------------ 1. reset
-const old = check(await db.from('bookings').select('id').or(`traveller_id.eq.${anna},and(spot_id.eq.${marinaCafe.id},traveller_first_name.in.(Lukas,Priya,Sofia,Arjun,Emma,Kenji))`), 'old demo bookings');
-if (old.length) {
-  const ids = old.map((b) => b.id);
+const old = check(await db.from('bookings').select('id').eq('is_demo', true), 'old demo bookings');
+const oldIds = old.map((b) => b.id);
+for (let i = 0; i < oldIds.length; i += 200) {
+  const ids = oldIds.slice(i, i + 200);
   check(await db.from('ledger_entries').delete().in('booking_id', ids), 'old ledger');
   check(await db.from('payments').delete().in('booking_id', ids), 'old payments');
+  check(await db.from('credit_transactions').delete().in('booking_id', ids), 'old coin history');
   // Bags, timeline, reviews and pickup codes go with the booking; tags are freed. Demo bookings only.
   check(await db.rpc('purge_demo_bookings', { p_ids: ids }), 'old bookings');
 }
-check(await db.from('ledger_entries').delete().eq('host_id', marina), 'marina ledger');
-check(await db.from('credit_transactions').delete().eq('user_id', anna), 'anna credit history');
-check(await db.from('credit_balances').delete().eq('user_id', anna), 'anna credits');
-check(await db.from('plan_cache').delete().eq('user_id', anna), 'anna plan cache');
-check(await db.from('profiles').update({ blocked_reason: null, language: 'de', display_currency: 'EUR', last_mode: 'traveller' }).eq('user_id', anna), 'anna profile');
-check(await db.from('profiles').update({ last_mode: 'host' }).eq('user_id', marina), 'marina profile');
-check(await db.from('spots').update({ closed_today_date: null, full_today_date: null }).eq('id', marinaCafe.id), 'marina day switches');
-console.log(`✓ reset (${old.length} old demo bookings removed)`);
+check(await db.from('ledger_entries').delete().eq('host_id', owner), 'owner ledger');
+check(await db.from('credit_transactions').delete().eq('user_id', owner), 'owner coin history');
+check(await db.from('credit_balances').delete().eq('user_id', owner), 'owner wallet');
+check(await db.from('plan_cache').delete().eq('user_id', owner), 'owner plan cache');
+check(
+  await db.from('profiles').update({ name: 'Rohit', blocked_reason: null, last_mode: 'traveller', is_demo: true, terms_accepted_at: iso(now - 125 * DAY) }).eq('user_id', owner),
+  'owner profile',
+);
+check(await db.from('spots').update({ owner_id: owner, closed_today_date: null, full_today_date: null }).eq('id', marinaCafe.id), 'Marina Café host');
+marinaCafe.owner_id = owner;
+console.log(`✓ reset: ${oldIds.length} demo bookings removed; Marina Café now belongs to ${OWNER}`);
 
 // ------------------------------------------------------------------ helpers
 // Real seeded tag codes, away from the printed sheet (the first 20): bags in storage now take
-// the last 12; released bags in the history reuse codes 100–179 (a released bag frees its tag).
+// the last 12; released bags in the history cycle through codes 20–187 (a released bag frees its tag).
 const ALL_TAGS = tagCodes(200);
 const spareTags = ALL_TAGS.slice(-12);
 let historyTag = 0;
-const rows = { bookings: [], bags: [], events: [], payments: [], ledger: [], reviews: [] };
+const rows = { bookings: [], bags: [], events: [], payments: [], ledger: [], reviews: [], coins: [] };
 
 /**
  * One booking with its bags, timeline, payment and host earnings.
  * status: 'released' (history), 'checked_in' (storing now) or 'confirmed' (arriving later).
+ * coins: coins the traveller spent on it (owner trips only).
  */
-function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 'released', transport = 'domestic_flight', bagDescs = [], review }) {
+function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 'released', transport = 'domestic_flight', bagDescs = [], review, coins = 0 }) {
   const m = markets[s.market_code];
+  const cv = coinValue(m);
   const id = crypto.randomUUID();
   const collectBy = dropAt + hours * HOUR;
   const released = status === 'released';
   const perBag = priceForBag(m, hours * HOUR);
   const total = bags * perBag;
+  const fromCoins = Math.min(total, coins * cv);
+  const fromCard = total - fromCoins;
   const hold = m.daily_cap * bags;
   rows.bookings.push({
     id, traveller_id: traveller, traveller_first_name: firstName, spot_id: s.id, market_code: s.market_code,
@@ -132,23 +167,26 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     last_activity_at: iso(released ? collectBy : status === 'checked_in' ? dropAt + 6 * 60_000 : dropAt - 3 * HOUR),
     released_at: released ? iso(collectBy) : null,
     final_amount: released ? total : null,
+    credits_used: released ? fromCoins : 0,
+    coins_used: released ? coins : 0,
+    created_at: iso(dropAt - 6 * HOUR),
   });
   const ev = (type, t, detail = {}, actor = null, bagId = null) =>
     rows.events.push({ booking_id: id, bag_id: bagId, type, actor_id: actor, detail, created_at: iso(t) });
   const booked = dropAt - (status === 'confirmed' ? 3 : 6) * HOUR;
   ev('booked', booked, { bags }, traveller);
-  ev('paid', booked + 2 * 60_000, { hold }, null);
+  ev('paid', booked + 2 * 60_000, { held: hold }, null);
   ev('accepted', booked + 9 * 60_000, {}, s.owner_id);
   rows.payments.push({
     booking_id: id, user_id: traveller, kind: 'hold', status: released ? 'captured' : 'authorized',
-    held_amount: hold, captured_amount: released ? total : 0, currency: m.currency, created_at: iso(booked + 2 * 60_000),
+    held_amount: hold, captured_amount: released ? fromCard : 0, currency: m.currency, created_at: iso(booked + 2 * 60_000),
   });
-  if (status === 'confirmed') return id;
+  if (status === 'confirmed') return { id, total, fromCard };
 
   for (let p = 1; p <= bags; p++) {
     const bagId = crypto.randomUUID();
     const desc = bagDescs[p - 1] ?? 'Black backpack';
-    const tag = released ? ALL_TAGS[100 + (historyTag++ % 80)] : spareTags.shift();
+    const tag = released ? ALL_TAGS[20 + (historyTag++ % 168)] : spareTags.shift();
     rows.bags.push({
       id: bagId, booking_id: id, position: p, tag_code: tag, description: desc,
       checked_in_at: iso(dropAt + (3 + p) * 60_000),
@@ -167,12 +205,12 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     }
   }
   ev('checkin_complete', dropAt + 6 * 60_000, { bags }, s.owner_id);
-  if (!released) return id;
+  if (!released) return { id, total, fromCard };
 
   ev('pickup_code_issued', dropAt + 7 * 60_000, {}, traveller);
   ev('pickup_verified', collectBy - bags * 60_000, {}, s.owner_id);
   ev('released', collectBy, {}, s.owner_id);
-  ev('payment_captured', collectBy + 30_000, { amount: total, credits: 0 }, null);
+  ev('payment_captured', collectBy + 30_000, { amount: fromCard, credits: fromCoins, coins }, null);
   const age = now - collectBy;
   rows.ledger.push({
     booking_id: id, host_id: s.owner_id, party: 'host', amount: hostShare(m, total, bags), currency: m.currency,
@@ -182,84 +220,137 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     ev('reviewed', collectBy + 40 * 60_000, { stars: review.stars }, traveller); // hides "Rate your stay", like submit_review
     rows.reviews.push({
       booking_id: id, spot_id: s.id, author_id: traveller, stars: review.stars, tags: review.tags, comment: review.comment,
-      language: review.language, stay_minutes: hours * 60, created_at: iso(collectBy + 40 * 60_000),
+      language: review.language ?? 'en', stay_minutes: hours * 60, created_at: iso(collectBy + 40 * 60_000),
     });
   }
-  return id;
+  return { id, total, fromCard, collectBy };
 }
-// Snap a time to a local hour in Chennai/London so history looks like normal opening hours.
-const atLocalHour = (daysAgo, hourUtc) => {
+// A time `daysAgo` days back at a local hour (Chennai is UTC+5:30, London is UTC+0 in winter).
+const atLocal = (daysAgo, localHour, tz) => {
   const d = new Date(now - daysAgo * DAY);
-  d.setUTCHours(hourUtc, 0, 0, 0);
-  return d.getTime();
+  const offset = tz === 'Asia/Kolkata' ? 5.5 : 0;
+  d.setUTCHours(0, 0, 0, 0);
+  return d.getTime() + (localHour - offset) * HOUR;
 };
 
-// ------------------------------------------------------------------ 2. Anna's past trips
-addBooking({
-  s: spot('Platform Coffee'), traveller: anna, firstName: 'Anna', bags: 2, dropAt: atLocalHour(38, 10), hours: 5, transport: 'train',
-  bagDescs: ['Blue hard-shell suitcase', 'Black backpack'],
-  review: { stars: 5, tags: ['careful', 'friendly'], comment: 'Super einfach, direkt am Bahnhof. Kaffee war auch gut!', language: 'de' },
-});
-addBooking({
-  s: spot('Central Station Tiffin'), traveller: anna, firstName: 'Anna', bags: 1, dropAt: atLocalHour(11, 4), hours: 3, transport: 'train',
-  bagDescs: ['Blue hard-shell suitcase'],
-  review: { stars: 4, tags: ['easy_to_find'], comment: 'Schnell und unkompliziert, gleich gegenüber vom Bahnhof.', language: 'de' },
-});
-addBooking({
-  s: spot('Sea View Hotel'), traveller: anna, firstName: 'Anna', bags: 2, dropAt: atLocalHour(4, 5), hours: 6,
-  bagDescs: ['Blue hard-shell suitcase', 'Black backpack'],
-  review: { stars: 5, tags: ['careful'], comment: 'Taschen im abgeschlossenen Raum, sehr freundliches Personal.', language: 'de' },
-});
-
-// ------------------------------------------------------------------ 3. Marina Café: this month, today
-const monthStart = new Date(now);
-monthStart.setUTCDate(1);
-monthStart.setUTCHours(0, 0, 0, 0);
-const MONTH_GUESTS = [
-  { name: 'Sofia', bags: 2, hours: 4, descs: ['Red cabin trolley', 'Grey laptop backpack'] },
-  { name: 'Arjun', bags: 1, hours: 3, descs: ['Black duffel bag'] },
-  { name: 'Emma', bags: 3, hours: 5, descs: ['Large green suitcase', 'Small green suitcase', 'Tote bag'] },
-  { name: 'Kenji', bags: 1, hours: 2, descs: ['Navy hiking backpack'] },
+// ------------------------------------------------------------------ 2. owner as a traveller
+const OWNER_TRIPS = [
+  { spot: 'Pondy Bazaar Silk Lounge', daysAgo: 112, hour: 11, bags: 2, hours: 5, transport: 'train', descs: ['Grey cabin trolley', 'Black laptop backpack'], stars: 5, tags: ['friendly', 'careful'], comment: 'Dropped my bags and went shopping in T. Nagar. Smooth.' },
+  { spot: 'Airport Transit Inn', daysAgo: 104, hour: 9, bags: 1, hours: 8, transport: 'domestic_flight', descs: ['Grey cabin trolley'], stars: 4, tags: ['easy_to_find'], comment: 'Close to the airport, good for a long layover.' },
+  { spot: 'Central Station Tiffin', daysAgo: 96, hour: 7, bags: 2, hours: 4, transport: 'train', descs: ['Grey cabin trolley', 'Blue duffel bag'], stars: 5, tags: ['friendly'], comment: 'Right opposite Central. Had breakfast while I waited.' },
+  { spot: 'Platform Coffee', daysAgo: 88, hour: 10, bags: 1, hours: 6, transport: 'train', descs: ['Black laptop backpack'], stars: 5, tags: ['careful', 'friendly'], comment: 'Perfect before the evening train from King\'s Cross.' },
+  { spot: 'Victoria Rest Hotel', daysAgo: 86, hour: 9, bags: 2, hours: 7, transport: 'bus', descs: ['Grey cabin trolley', 'Black laptop backpack'], stars: 4, tags: ['easy_to_find'], comment: 'Two minutes from the coach station.' },
+  { spot: 'Granary Corner Shop', daysAgo: 84, hour: 12, bags: 1, hours: 3, transport: 'international_flight', descs: ['Grey cabin trolley'], stars: 4, tags: ['friendly'], comment: 'Quick and easy.' },
+  { spot: 'Mylapore Filter Coffee House', daysAgo: 71, hour: 8, bags: 1, hours: 5, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 5, tags: ['friendly', 'careful'], comment: 'Best filter coffee, and they kept my bag safe.' },
+  { spot: 'Egmore Book & Bag', daysAgo: 63, hour: 13, bags: 2, hours: 4, transport: 'train', descs: ['Grey cabin trolley', 'Brown leather bag'], stars: 4, tags: ['easy_to_find'], comment: 'Easy walk from Egmore station.', coins: 300 },
+  { spot: 'Sea View Hotel', daysAgo: 52, hour: 9, bags: 2, hours: 9, transport: 'international_flight', descs: ['Large black suitcase', 'Grey cabin trolley'], stars: 5, tags: ['careful'], comment: 'Bags kept in a locked room. Very professional.' },
+  { spot: 'Santhome Guest House', daysAgo: 44, hour: 10, bags: 1, hours: 6, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 4, tags: ['friendly'], comment: 'Quiet place near the church, helpful staff.' },
+  { spot: 'Bus Stand Café', daysAgo: 37, hour: 6, bags: 3, hours: 3, transport: 'bus', descs: ['Large black suitcase', 'Grey cabin trolley', 'Tote bag'], stars: 4, tags: ['easy_to_find'], comment: 'Handy right next to Koyambedu.' },
+  { spot: 'Airport Road Dosa Point', daysAgo: 29, hour: 11, bags: 1, hours: 4, transport: 'domestic_flight', descs: ['Grey cabin trolley'], stars: 5, tags: ['friendly'], comment: 'Great dosa, bags safe, off to the airport on time.' },
+  { spot: 'Night Owl Kitchen', daysAgo: 21, hour: 18, bags: 2, hours: 4, transport: 'train', descs: ['Grey cabin trolley', 'Black laptop backpack'], stars: 4, tags: ['friendly'], comment: 'Open late, which saved my evening.', coins: 250 },
+  { spot: 'Beach Corner Store', daysAgo: 14, hour: 9, bags: 1, hours: 5, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 5, tags: ['easy_to_find', 'friendly'], comment: 'Walked the beach without dragging my bag around.' },
+  { spot: 'Central Station Tiffin', daysAgo: 8, hour: 8, bags: 1, hours: 3, transport: 'train', descs: ['Grey cabin trolley'], stars: 5, tags: ['friendly'], comment: 'Second time here. Still great.' },
+  { spot: 'Sea View Hotel', daysAgo: 3, hour: 10, bags: 2, hours: 6, transport: 'domestic_flight', descs: ['Grey cabin trolley', 'Black laptop backpack'] },
 ];
-MONTH_GUESTS.forEach((g, i) => {
-  const drop = monthStart.getTime() + (i + 0.4) * ((now - 8 * HOUR - monthStart.getTime()) / MONTH_GUESTS.length);
-  if (drop + g.hours * HOUR > now - 6 * HOUR) return; // early in the month there is no room for all of them
-  addBooking({ s: marinaCafe, traveller: guestPool[(i + 2) % guestPool.length], firstName: g.name, bags: g.bags, dropAt: drop, hours: g.hours, status: 'released', bagDescs: g.descs });
-});
-addBooking({
-  s: marinaCafe, traveller: guestA, firstName: 'Lukas', bags: 2, dropAt: now - 2 * HOUR, hours: 9, status: 'checked_in', transport: 'international_flight',
-  bagDescs: ['Grey cabin trolley', 'Green duffel bag'],
-});
-addBooking({ s: marinaCafe, traveller: guestB, firstName: 'Priya', bags: 1, dropAt: now + 3 * HOUR, hours: 5, status: 'confirmed', transport: 'train' });
+const wallet = [{ t: now - 120 * DAY, amount: 50, reason: 'welcome', booking_id: null }];
+let coinBalance = 50;
+const pack = { t: now - 75 * DAY, amount: 525, reason: 'top_up', booking_id: null }; // ₹500 pack, +5 % bonus
+let packAdded = false;
+for (const trip of OWNER_TRIPS) {
+  const s = spot(trip.spot);
+  const dropAt = atLocal(trip.daysAgo, trip.hour, s.timezone);
+  if (!packAdded && dropAt > pack.t) {
+    wallet.push(pack);
+    coinBalance += pack.amount;
+    packAdded = true;
+  }
+  const coins = Math.min(trip.coins ?? 0, coinBalance);
+  const b = addBooking({
+    s, traveller: owner, firstName: 'Rohit', bags: trip.bags, dropAt, hours: trip.hours, transport: trip.transport, bagDescs: trip.descs,
+    coins,
+    review: trip.stars ? { stars: trip.stars, tags: trip.tags, comment: trip.comment, language: 'en' } : undefined,
+  });
+  if (coins) {
+    wallet.push({ t: dropAt - 6 * HOUR, amount: -coins, reason: 'booking', booking_id: b.id });
+    coinBalance -= coins;
+  }
+  const reward = Math.floor((b.fromCard * 0.05) / coinValue(markets[s.market_code]));
+  if (reward > 0) {
+    wallet.push({ t: b.collectBy + 60_000, amount: reward, reason: 'reward', booking_id: b.id });
+    coinBalance += reward;
+    rows.bookings.find((x) => x.id === b.id).coins_earned = reward;
+  }
+}
+for (const w of wallet) rows.coins.push({ user_id: owner, currency: 'HLC', amount: w.amount, reason: w.reason, booking_id: w.booking_id, created_at: iso(w.t) });
+
+// ------------------------------------------------------------------ 3. owner as a host: Marina Café
+const NAMES = [
+  'Sofia', 'Arjun', 'Emma', 'Kenji', 'Lukas', 'Priya', 'Mateo', 'Aisha', 'Noah', 'Meera', 'Lucas', 'Yuki', 'Hannah', 'Karthik', 'Olivia',
+  'Ravi', 'Chloe', 'Ahmed', 'Isabella', 'Vikram', 'Mia', 'Daniel', 'Ananya', 'Leon', 'Sara', 'Rahul', 'Grace', 'Diego', 'Lea', 'Sanjay',
+  'Amelia', 'Tom', 'Divya', 'Felix', 'Nina', 'Omar', 'Julia', 'Hiro', 'Kavya', 'Ben',
+];
+const BAGS = ['Red cabin trolley', 'Grey laptop backpack', 'Black duffel bag', 'Large green suitcase', 'Navy hiking backpack', 'Blue hard-shell suitcase', 'Tote bag', 'Brown leather bag', 'Black backpack', 'Silver suitcase'];
+const COMMENTS = {
+  5: ['Lovely café, my bags were safe and the coffee was great.', 'Super easy. Right at the beach, staff were friendly.', 'Exactly what I needed before my flight.', 'Fast check-in, careful with my bags. Will use again.', 'Perfect spot to leave bags and enjoy Marina beach.', 'Toller Ort, sehr freundlich und schnell!'],
+  4: ['Good place, a little busy at lunch time.', 'Easy to find, quick pickup.', 'Friendly staff, would come back.', 'Worked well, slightly hard to park nearby.'],
+  3: ['Fine, but I had to wait a few minutes at pickup.', 'OK, the café was crowded.'],
+};
+const TAGS = { 5: [['friendly', 'careful'], ['easy_to_find'], ['careful'], ['friendly']], 4: [['easy_to_find'], ['friendly']], 3: [[]] };
+const TRANSPORT = ['domestic_flight', 'domestic_flight', 'international_flight', 'train', 'train', 'bus'];
+let hosted = 0;
+for (let d = 92; d >= 1; d--) {
+  const day = new Date(now - d * DAY);
+  const weekend = [0, 6].includes(day.getUTCDay());
+  const guests = randInt(0, 2) + (weekend ? 1 : 0);
+  for (let g = 0; g < guests; g++) {
+    const bags = rnd() < 0.55 ? 1 : rnd() < 0.8 ? 2 : 3;
+    const hours = randInt(2, 8);
+    const startHour = randInt(8, Math.min(19, 23 - hours));
+    const dropAt = atLocal(d, startHour + rnd() * 0.75, marinaCafe.timezone);
+    if (dropAt + hours * HOUR > now - 2 * HOUR) continue;
+    const roll = rnd();
+    const stars = roll < 0.62 ? 5 : roll < 0.92 ? 4 : 3;
+    const name = pick(NAMES);
+    const comment = pick(COMMENTS[stars]);
+    addBooking({
+      s: marinaCafe, traveller: pick(guestPool), firstName: name, bags, dropAt, hours, transport: pick(TRANSPORT),
+      bagDescs: Array.from({ length: bags }, () => pick(BAGS)),
+      review: rnd() < 0.45 ? { stars, tags: pick(TAGS[stars]), comment, language: /Toller/.test(comment) ? 'de' : 'en' } : undefined,
+    });
+    hosted++;
+  }
+}
+// Today: three guests storing bags, two arriving later (if the café is still open then).
+const TODAY = [
+  { name: 'Lukas', bags: 2, since: 2, hours: 9, transport: 'international_flight', descs: ['Grey cabin trolley', 'Green duffel bag'] },
+  { name: 'Aisha', bags: 1, since: 1, hours: 5, transport: 'domestic_flight', descs: ['Pink hard-shell suitcase'] },
+  { name: 'Mateo', bags: 1, since: 0.5, hours: 6, transport: 'train', descs: ['Navy hiking backpack'] },
+];
+for (const g of TODAY) {
+  addBooking({ s: marinaCafe, traveller: pick(guestPool), firstName: g.name, bags: g.bags, dropAt: now - g.since * HOUR, hours: g.hours, status: 'checked_in', transport: g.transport, bagDescs: g.descs });
+}
+const istHourLater = (h) => (new Date(now + h * HOUR).getUTCHours() + 5.5) % 24;
+for (const g of [{ name: 'Priya', bags: 1, in: 2, hours: 5 }, { name: 'Hannah', bags: 2, in: 4, hours: 4 }]) {
+  if (istHourLater(g.in + g.hours) < 7 || istHourLater(g.in) < 7) continue; // would run past midnight
+  addBooking({ s: marinaCafe, traveller: pick(guestPool), firstName: g.name, bags: g.bags, dropAt: now + g.in * HOUR, hours: g.hours, status: 'confirmed', transport: 'train' });
+}
 
 // ------------------------------------------------------------------ write
-check(await db.from('bookings').insert(rows.bookings), 'bookings');
-check(await db.from('bags').insert(rows.bags.map(({ _inStorage, ...b }) => b)), 'bags');
+await insertAll('bookings', rows.bookings);
+await insertAll('bags', rows.bags.map(({ _inStorage, ...b }) => b));
 // Bags in storage hold their tag, exactly like a real check-in.
 for (const b of rows.bags.filter((x) => x._inStorage)) check(await db.from('tags').update({ used_by_bag_id: b.id }).eq('code', b.tag_code), 'link tag');
-check(await db.from('custody_events').insert(rows.events), 'timeline');
-check(await db.from('payments').insert(rows.payments), 'payments');
-
-// Earnings for every released booking at Marina Café, including the seeded review stays.
-const marinaReleased = check(await db.from('bookings').select('id, bag_count, final_amount, released_at').eq('spot_id', marinaCafe.id).eq('status', 'released'), 'marina released');
-const already = new Set(rows.ledger.map((l) => l.booking_id));
-const mIN = markets[marinaCafe.market_code];
-for (const b of marinaReleased) {
-  if (already.has(b.id) || !b.final_amount) continue;
-  const t = Date.parse(b.released_at);
-  const age = now - t;
-  rows.ledger.push({
-    booking_id: b.id, host_id: marina, party: 'host', amount: hostShare(mIN, b.final_amount, b.bag_count), currency: 'INR',
-    status: age > 7 * DAY ? 'paid' : age > DAY ? 'available' : 'on_hold', available_at: iso(t + DAY), created_at: iso(t),
-  });
-}
-check(await db.from('ledger_entries').insert(rows.ledger), 'earnings');
-check(await db.from('reviews').insert(rows.reviews), 'anna reviews');
-for (const s of new Set(rows.reviews.map((r) => r.spot_id))) check(await db.rpc('refresh_spot_rating', { p_spot: s }), 'rating');
+await insertAll('custody_events', rows.events);
+await insertAll('payments', rows.payments);
+await insertAll('ledger_entries', rows.ledger);
+await insertAll('reviews', rows.reviews);
+await insertAll('credit_transactions', rows.coins);
+check(await db.from('credit_balances').upsert({ user_id: owner, currency: 'HLC', amount: coinBalance }, { onConflict: 'user_id,currency' }), 'owner wallet');
+for (const s of spots) check(await db.rpc('refresh_spot_rating', { p_spot: s.id }), 'rating');
 
 const fmt = (minor, cur) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur }).format(minor / 100);
-const marinaEarned = rows.ledger.filter((l) => l.host_id === marina).reduce((a, l) => a + l.amount, 0);
-console.log(`✓ Anna: ${rows.reviews.length} past trips, each reviewed`);
-console.log(`✓ Marina Café: ${rows.ledger.filter((l) => l.host_id === marina).length} paid-out stays (${fmt(marinaEarned, 'INR')} earned in total)`);
-console.log('✓ Marina Café today: Lukas storing 2 bags, Priya arriving in 3 h, no open requests');
+const ownerLedger = rows.ledger.filter((l) => l.host_id === owner);
+console.log(`✓ ${OWNER} as a traveller: ${OWNER_TRIPS.length} past trips, ${rows.reviews.filter((r) => r.author_id === owner).length} reviewed, wallet ${coinBalance} coins`);
+console.log(`✓ Marina Café: ${hosted} past guests, ${rows.reviews.filter((r) => r.spot_id === marinaCafe.id).length} reviews, ${fmt(ownerLedger.reduce((a, l) => a + l.amount, 0), 'INR')} earned`);
+console.log(`✓ Marina Café today: ${TODAY.length} guests storing bags, ${rows.bookings.filter((b) => b.status === 'confirmed').length} arriving later, no open requests`);
 console.log('Done. Run again on demo morning: times are relative to now.');

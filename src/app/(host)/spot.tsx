@@ -16,6 +16,7 @@ import { Banner, Body, Button, Card, ErrorState, Field, H2, Hero, ListGroup, Lis
 import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, time } from '@/lib/format';
+import { spotPricing } from '@shared/pricing.ts';
 import { switchMode } from '@/lib/mode';
 import { takePhoto } from '@/lib/photo';
 import { useHostSpot, useMarkets } from '@/lib/queries';
@@ -250,7 +251,7 @@ function PriceCard({
   const min = Math.ceil(std / 2 / step) * step;
   const max = std * 3;
   const p = value ?? std;
-  const f = p / std;
+  const priced = spotPricing({ ...m, tax_rate: Number(m.tax_rate) }, { price_first_block: p });
   const cur = m.currency as string;
   const changed = (value ?? null) !== (saved ?? null);
   const bump = (d: number) => {
@@ -274,14 +275,12 @@ function PriceCard({
             <Ionicons name="add" size={22} color={colors.text} />
           </Pressable>
         </Row>
-        <Body style={{ textAlign: 'center' }}>{t('host.priceMore', { hour: money(Math.round(m.hourly_price * f), cur), day: money(Math.round(m.daily_cap * f), cur) })}</Body>
+        <Body style={{ textAlign: 'center' }}>{t('host.priceMore', { hour: money(priced.hourly_price, cur), day: money(priced.daily_cap, cur) })}</Body>
         <Small style={{ textAlign: 'center' }}>
           {t('host.priceStandard', { price: money(std, cur) })} · {t('host.priceRange', { min: money(min, cur), max: money(max, cur) })}
         </Small>
-        <Row style={{ gap: space.sm }}>
-          {value != null ? <Button title={t('host.priceReset')} variant="ghost" style={{ flex: 1 }} onPress={() => onChange(null)} /> : null}
-          {changed ? <Button title={t('common.save')} variant="secondary" loading={busy} style={{ flex: 1 }} onPress={() => onSave(value)} /> : null}
-        </Row>
+        {changed ? <Button title={t('common.save')} loading={busy} onPress={() => onSave(value)} /> : null}
+        {value != null ? <Button title={t('host.priceReset')} variant="ghost" onPress={() => onChange(null)} /> : null}
       </Card>
     </>
   );

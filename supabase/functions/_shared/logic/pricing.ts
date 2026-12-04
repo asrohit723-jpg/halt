@@ -21,7 +21,10 @@ export function spotPricing<M extends MarketPricing>(m: M, spot: { price_first_b
   const p = spot?.price_first_block;
   if (!p || p === m.first_block_price) return m;
   const f = p / m.first_block_price;
-  return { ...m, first_block_price: p, hourly_price: Math.round(m.hourly_price * f), daily_cap: Math.round(m.daily_cap * f), host_min_per_bag: Math.round(m.host_min_per_bag * f) };
+  // Whole rupees in India (no paise on a price tag); pence elsewhere.
+  const unit = m.currency === 'INR' ? 100 : 1;
+  const r = (x: number) => Math.max(unit, Math.round((x * f) / unit) * unit);
+  return { ...m, first_block_price: p, hourly_price: r(m.hourly_price), daily_cap: r(m.daily_cap), host_min_per_bag: r(m.host_min_per_bag) };
 }
 
 const HOUR = 3_600_000;

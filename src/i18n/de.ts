@@ -464,7 +464,7 @@ const de: DeepPartial<Dict> = {
     approve: 'Zustimmen',
     returnPolling: 'Zahlung wird bestätigt…',
     paymentFailed: 'Dein Gepäck wurde abgeholt, aber die Kartenzahlung ist fehlgeschlagen. Füge eine Karte hinzu oder kontaktiere uns.',
-    messageHost: "Gastgeber schreiben",
+    messageHost: "Nachricht",
     messageGuest: "Gast schreiben",
     directions: "Route",
   },

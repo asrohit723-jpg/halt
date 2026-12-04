@@ -464,7 +464,7 @@ const hi: DeepPartial<Dict> = {
     approve: 'मंज़ूर करें',
     returnPolling: 'आपका भुगतान पक्का हो रहा है…',
     paymentFailed: 'आपके बैग वापस दे दिए गए, पर कार्ड चार्ज नहीं हुआ। कार्ड जोड़ें या हमसे संपर्क करें।',
-    messageHost: "मेज़बान को संदेश भेजें",
+    messageHost: "संदेश भेजें",
     messageGuest: "मेहमान को संदेश भेजें",
     directions: "रास्ता देखें",
   },

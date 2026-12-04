@@ -79,7 +79,7 @@ function Stat({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: stri
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={18} color={colors.accent} />
-      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }} numberOfLines={1}>
+      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }} numberOfLines={2}>
         {text}
       </Text>
     </View>

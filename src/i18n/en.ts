@@ -460,7 +460,7 @@ const en = {
     approve: 'Approve',
     returnPolling: 'Confirming your payment…',
     paymentFailed: 'Your bags were released but the card charge failed. Add a card or contact us.',
-    messageHost: "Message the host",
+    messageHost: "Message host",
     messageGuest: "Message guest",
     directions: "Get directions",
   },

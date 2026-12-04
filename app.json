@@ -8,7 +8,7 @@
     "scheme": "halt",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.halt.app",
+      "bundleIdentifier": "com.haltconcierge.app",
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Halt uses the camera to scan booking QR codes and photograph bags at drop-off and pickup.",
@@ -36,6 +36,7 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withFreeSigning",
       "expo-router",
       [
         "expo-splash-screen",

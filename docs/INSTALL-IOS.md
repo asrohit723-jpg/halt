@@ -1,8 +1,8 @@
 # Installing Halt on iPhone and iPad, and updating it without reinstalling
 
-## Quickest and free: Expo Go (what we use for testing now)
+## Expo Go (needs an Expo account on the Mac and the phone)
 
-iPhone can't install an app from a downloaded file the way Android installs an APK. The free way to test is **Expo Go**, Expo's app from the App Store, which runs Halt straight from this Mac.
+iPhone can't install an app from a downloaded file the way Android installs an APK. **Expo Go**, Expo's app from the App Store, runs Halt straight from this Mac. It only opens projects when both the Mac (`npx expo login`) and Expo Go are signed in to the same free Expo account. We use the Xcode install (section A) instead.
 
 1. On the iPhone, install **Expo Go** from the App Store (once).
 2. On the Mac, start the app server with a tunnel, so the phone works on any network, even mobile data:
@@ -38,7 +38,7 @@ Updates (section C) work the same for both: change the code, run one command, an
 
 ---
 
-## One-time setup for updates (do this before the first install)
+## Optional: over-the-air updates (needs a free Expo account)
 
 Updates are served by **Expo Update**, which is free for a small group of testers.
 
@@ -61,24 +61,36 @@ The app is already set up for this: `expo-updates` is installed, `runtimeVersion
 
 ---
 
-## A. Your own iPhone, free Apple ID (tonight)
+## A. Your own iPhone, free Apple ID (what we use now)
 
-You need: this Mac with Xcode, the iPhone, and a USB cable.
+You need this Mac with Xcode, the iPhone and a USB cable. No Expo account and no paid Apple account.
 
-1. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** and restart when asked. Plug it into the Mac and tap **Trust**.
-2. In Xcode, open **Settings → Accounts** and sign in with your Apple ID. That gives you a free "Personal Team".
-3. Build a Release copy and install it. It runs without the Mac and without Metro:
-   ```bash
-   npx expo prebuild --platform ios --clean
-   ```
-   ```bash
-   npx expo run:ios --device --configuration Release
-   ```
-   Pick your iPhone from the list. `prebuild --clean` regenerates the `ios/` folder from `app.json`; that folder is generated, never edited by hand.
-4. If Xcode reports a signing error, open `ios/Halt.xcworkspace`. Select the **Halt** target, then **Signing & Capabilities**, and set **Team** to your Personal Team. If it says the bundle identifier is not available, change `ios.bundleIdentifier` in `app.json` to something unique such as `com.yourname.halt`, then repeat step 3.
-5. On the iPhone, open **Settings → General → VPN & Device Management**, tap your Apple ID and choose **Trust**. Open Halt.
+**First time only:**
+1. Plug the iPhone in, unlock it and tap **Trust**.
+2. In Xcode, open **Window → Devices and Simulators** and click the iPhone. This makes the **Developer Mode** switch appear on the phone.
+3. On the iPhone, go to **Settings → Privacy & Security → Developer Mode** (near the bottom). Turn it on, restart, then tap **Turn On**.
+4. In Xcode, open **Settings → Apple Accounts** and add your Apple ID. You get a free "Personal Team".
 
-The install expires after 7 days. To renew it, repeat step 3. Your account, bookings and coins live in Supabase, so nothing is lost.
+**Install (and re-install every 7 days):**
+```bash
+npm run ios:device
+```
+`scripts/ios-device.sh` does four things:
+- regenerates `ios/` for free signing;
+- builds a Release copy, which runs without the Mac;
+- signs it with your Personal Team;
+- installs it on the plugged-in iPhone.
+
+The first build takes 5–10 minutes; later ones are faster.
+
+**First launch only:** on the iPhone, open **Settings → General → VPN & Device Management**, tap your Apple ID, then **Trust**. Then open Halt.
+
+**About free signing:**
+- The install expires after 7 days. Run `npm run ios:device` again; your account and data live in Supabase, so nothing is lost.
+- At most 3 of your own devices.
+- **No remote push notifications.** Free teams can't use that capability, so the script builds without it (`HALT_FREE_SIGNING=1`, see `plugins/withFreeSigning.js`). Everything else works, including the camera, location, maps and payments.
+- The iOS app ID is `com.haltconcierge.app`, because `com.halt.app` belongs to another developer.
+- **Updates:** a code change means running `npm run ios:device` again with the phone plugged in. The over-the-air updates in section C need an Expo account; they're optional.
 
 ---
 

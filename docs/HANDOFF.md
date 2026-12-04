@@ -44,7 +44,7 @@ The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), whic
 ## Commands
 
 ```bash
-npm run go                     # Expo Go on your iPhone via a tunnel (scan the QR)
+npm run ios:device             # build + install a Release copy on the plugged-in iPhone (free Apple ID, 7 days)
 npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions
@@ -58,7 +58,7 @@ Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the pro
 
 ## Open items
 
-1. **Tonight:** install a Release build on the owner's iPhone (`docs/INSTALL-IOS.md` A), after the one-time Expo setup (`eas login`, `eas update:configure`, `npm run update:env`). Test camera scanning on the real phone. Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).
+1. **Tonight:** the owner's iPhone has a Release build installed with a free Apple ID (`npm run ios:device`, `docs/INSTALL-IOS.md` A; app ID `com.haltconcierge.app`). Re-run it after code changes and every 7 days. Test camera scanning on the real phone. The owner chose **not** to use an Expo account, so Expo Go and over-the-air updates are not set up. Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).
 2. **Optional:** an Android APK (`npx eas-cli@latest build -p android --profile preview`); re-run the planner eval (`EVAL_GAP_MS=20000 npm run eval`) and update the pass rate in the README.
 3. **After the demo:** Stripe Connect payouts to cafés; TestFlight for other iPhones (needs the Apple Developer Program); rotate `CRON_SECRET`; consider deleting the `anna@demo.halt.app` account once the eval no longer needs it.
 

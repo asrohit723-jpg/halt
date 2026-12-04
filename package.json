@@ -77,7 +77,8 @@
     "check:functions": "sh scripts/check-functions.sh",
     "update": "sh scripts/publish-update.sh",
     "update:env": "sh scripts/eas-env-push.sh",
-    "go": "expo start --tunnel ngrok --go"
+    "go": "expo start --tunnel ngrok --go",
+    "ios:device": "sh scripts/ios-device.sh"
   },
   "private": true,
   "engines": {

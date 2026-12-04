@@ -155,13 +155,13 @@ export default function Home() {
                 </View>
                 <Text style={[type.h2, { textAlign: 'center' }]}>{t('explore.emptyTitle')}</Text>
                 <Text style={[type.body, { textAlign: 'center', color: colors.muted }]}>{t('explore.emptyText')}</Text>
-                <Pressable
-                  onPress={() => router.push(session ? '/host/onboarding' : { pathname: '/sign-in', params: { next: '/host/onboarding' } })}
-                  accessibilityRole="button"
-                  style={styles.emptyBtn}>
-                  <Ionicons name="add-circle-outline" size={18} color={colors.text} />
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{t('explore.listSpot')}</Text>
-                </Pressable>
+                {/* Only guests are invited to list a place; signed-in travellers aren't shown hosting. */}
+                {!session ? (
+                  <Pressable onPress={() => router.push({ pathname: '/sign-in', params: { next: '/host/onboarding' } })} accessibilityRole="button" style={styles.emptyBtn}>
+                    <Ionicons name="add-circle-outline" size={18} color={colors.text} />
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{t('explore.listSpot')}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             )}
             <View style={{ height: 60 }} />

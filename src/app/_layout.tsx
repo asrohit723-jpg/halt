@@ -50,6 +50,8 @@ export default function RootLayout() {
             <Stack.Screen name="reserve/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="booking/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="host/booking/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="host/earning/[id]" options={{ headerShown: false }} />
           </Stack>
           <UpdateWatcher />
         </AuthProvider>

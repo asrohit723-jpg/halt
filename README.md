@@ -97,7 +97,7 @@ Before demo day, open the Supabase dashboard so a paused free project wakes up.
 
 ## Design
 
-Marketplace-style visual language, in Halt's own brand: white canvas, near-black type (`#222`), soft greys, one coral (`#F43F5E`) used only for primary actions, large rounded photo cards with soft shadows, section dividers, settings-style list rows, pill filters and a sticky "price + action" bar on listing pages. Tokens live in `src/lib/theme.ts`; building blocks in `src/components/ui.tsx` (`SpotPhoto`, `Rating`, `Section`, `ListRow`, `StickyBar`, `PillTabs`, `Toggle`, …). Maps show price pills. Spots without a storefront photo get a tinted placeholder with a type icon.
+Marketplace-style visual language, in Halt's own brand: white canvas, near-black type (`#222`), soft greys, one deep maroon (`#5E1224`) used only for primary actions, large rounded photo cards with soft shadows, section dividers, settings-style list rows, pill filters and a sticky "price + action" bar on listing pages. Tokens live in `src/lib/theme.ts`; building blocks in `src/components/ui.tsx` (`SpotPhoto`, `Rating`, `Section`, `ListRow`, `StickyBar`, `PillTabs`, `Toggle`, …). Maps show price pills. Spots without a storefront photo get a tinted placeholder with a type icon.
 
 ### Preview with sample data
 

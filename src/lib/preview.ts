@@ -221,7 +221,7 @@ export const PREVIEW_BOOKINGS: any[] = [
 ];
 
 export const PREVIEW_EVENTS = (bookingId: string) => {
-  const b = PREVIEW_BOOKINGS.find((x) => x.id === bookingId);
+  const b = [...PREVIEW_BOOKINGS, ...PREVIEW_HOST_BOOKINGS, ...PREVIEW_HOST_BOOKINGS_2].find((x) => x.id === bookingId);
   if (!b) return [];
   let n = 0;
   const ev = (type: string, t: number, detail: any = {}) => ({ id: `${bookingId}-${type}-${n++}`, type, detail, created_at: iso(t), bag_id: null });
@@ -311,6 +311,50 @@ export const PREVIEW_LEDGER = [
   { id: 'l3', amount: 19900, currency: 'INR', status: 'available', available_at: iso(now - 3 * 86_400_000), created_at: iso(now - 4 * 86_400_000), booking_id: 'x3' },
   { id: 'l4', amount: 9950, currency: 'INR', status: 'paid', available_at: iso(now - 9 * 86_400_000), created_at: iso(now - 10 * 86_400_000), booking_id: 'x4' },
 ];
+
+/** About 10 weeks of host earnings (ledger rows plus their bookings) so the Earnings chart has something to show. */
+const E_NAMES = ['Lukas', 'Priya', 'Chen', 'Omar', 'Mei', 'Tomas', 'Sara', 'Ravi', 'Nina', 'Diego', 'Aiko', 'Hannah'];
+export const PREVIEW_EARNINGS = (() => {
+  const rows: any[] = [];
+  const bookings: Record<string, any> = {};
+  let n = 0;
+  for (let day = 0; day < 70; day++) {
+    const count = (day * 7 + 3) % 5 === 0 ? 0 : 1 + ((day * 5 + 2) % 3 === 0 ? 1 : 0);
+    for (let k = 0; k < count; k++) {
+      n++;
+      const bags = 1 + ((n * 3) % 4 === 0 ? 2 : n % 2);
+      const hours = 3 + ((n * 5) % 9);
+      const gross = Math.round((4900 + bags * 4000 + hours * 900) / 100) * 100;
+      const share = Math.round((gross * 0.85) / 100) * 100;
+      const spot = n % 4 === 0 ? 's-seaview' : 's-marina';
+      const out = now - day * 86_400_000 - (2 + k * 3) * H;
+      const id = `e${n}`;
+      const bid = `eb${n}`;
+      bookings[bid] = {
+        id: bid,
+        spot_id: spot,
+        traveller_first_name: E_NAMES[n % E_NAMES.length],
+        bag_count: bags,
+        drop_at: iso(out - hours * H),
+        checked_in_at: iso(out - hours * H + 6 * 60_000),
+        released_at: iso(out),
+        final_amount: gross,
+        currency: 'INR',
+        booking_code: `P${String(n).padStart(2, '0')}K7M`.slice(0, 6),
+      };
+      rows.push({
+        id,
+        amount: share,
+        currency: 'INR',
+        status: day < 1 ? 'on_hold' : day < 3 ? 'available' : 'paid',
+        available_at: iso(out + 24 * H),
+        created_at: iso(out),
+        booking_id: bid,
+      });
+    }
+  }
+  return { ledger: rows, bookings };
+})();
 
 export const PREVIEW_MARKETS = [
   { code: 'IN', currency: 'INR', first_block_price: 4900, first_block_hours: 2, hourly_price: 2500, daily_cap: 19900, host_min_per_bag: 2500, tax_rate: 0.18, stripe_min_charge: 50, credit_packs: [10000, 50000, 100000], coin_value: 100 },

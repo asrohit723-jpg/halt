@@ -12,7 +12,9 @@
 //      with coins).
 //   4. Owner as a host (Marina Café): about three months of guests with reviews and earnings
 //      (paid / available / on hold by age), and today: guests storing bags and guests arriving later.
-//      "New requests" stays empty so the live booking in the demo is the one to accept.
+//      Also a second place, Santhome Guest House, so the store switcher has something to switch to.
+//      Each place has one new request waiting to be accepted.
+//   5. Owner as a traveller today: bags stored now at Mylapore Filter Coffee House and a booking tomorrow.
 // Times are relative to now, so run it on demo morning.
 import { createClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync } from 'node:fs';
@@ -94,6 +96,7 @@ const spot = (name) => {
   return s;
 };
 const marinaCafe = spot('Marina Café');
+const santhome = spot('Santhome Guest House'); // the owner's second place
 const markets = Object.fromEntries(check(await db.from('markets').select('*'), 'markets').map((m) => [m.code, m]));
 const coinValue = (m) => m.coin_value ?? (m.currency === 'GBP' ? 1 : 100);
 
@@ -131,6 +134,8 @@ check(
 );
 check(await db.from('spots').update({ owner_id: owner, closed_today_date: null, full_today_date: null }).eq('id', marinaCafe.id), 'Marina Café host');
 marinaCafe.owner_id = owner;
+check(await db.from('spots').update({ owner_id: owner, closed_today_date: null, full_today_date: null }).eq('id', santhome.id), 'Santhome host');
+santhome.owner_id = owner;
 console.log(`✓ reset: ${oldIds.length} demo bookings removed; Marina Café now belongs to ${OWNER}`);
 
 // ------------------------------------------------------------------ helpers
@@ -143,7 +148,8 @@ const rows = { bookings: [], bags: [], events: [], payments: [], ledger: [], rev
 
 /**
  * One booking with its bags, timeline, payment and host earnings.
- * status: 'released' (history), 'checked_in' (storing now) or 'confirmed' (arriving later).
+ * status: 'released' (history), 'checked_in' (storing now), 'confirmed' (arriving later) or 'reserved'
+ * (a new request the host hasn't answered yet).
  * coins: coins the traveller spent on it (owner trips only).
  */
 function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 'released', transport = 'domestic_flight', bagDescs = [], review, coins = 0 }) {
@@ -161,9 +167,9 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     id, traveller_id: traveller, traveller_first_name: firstName, spot_id: s.id, market_code: s.market_code,
     booking_code: randCode(), bag_count: bags, drop_at: iso(dropAt), collect_by: iso(collectBy),
     departure_at: iso(collectBy + 2.5 * HOUR), transport_type: transport, status,
-    host_response: 'accepted', hold_amount: hold, currency: m.currency, is_demo: true,
-    checked_in_at: status === 'confirmed' ? null : iso(dropAt + 4 * 60_000),
-    checkin_completed_at: status === 'confirmed' ? null : iso(dropAt + 6 * 60_000),
+    host_response: status === 'reserved' ? 'none' : 'accepted', hold_amount: hold, currency: m.currency, is_demo: true,
+    checked_in_at: ['confirmed', 'reserved'].includes(status) ? null : iso(dropAt + 4 * 60_000),
+    checkin_completed_at: ['confirmed', 'reserved'].includes(status) ? null : iso(dropAt + 6 * 60_000),
     last_activity_at: iso(released ? collectBy : status === 'checked_in' ? dropAt + 6 * 60_000 : dropAt - 3 * HOUR),
     released_at: released ? iso(collectBy) : null,
     final_amount: released ? total : null,
@@ -174,15 +180,15 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
   });
   const ev = (type, t, detail = {}, actor = null, bagId = null) =>
     rows.events.push({ booking_id: id, bag_id: bagId, type, actor_id: actor, detail, created_at: iso(t) });
-  const booked = dropAt - (status === 'confirmed' ? 3 : 6) * HOUR;
+  const booked = status === 'reserved' ? now - 4 * 60_000 : dropAt - (status === 'confirmed' ? 3 : 6) * HOUR;
   ev('booked', booked, { bags }, traveller);
   ev('paid', booked + 2 * 60_000, { held: hold }, null);
-  ev('accepted', booked + 9 * 60_000, {}, s.owner_id);
+  if (status !== 'reserved') ev('accepted', booked + 9 * 60_000, {}, s.owner_id);
   rows.payments.push({
     booking_id: id, user_id: traveller, kind: 'hold', status: released ? 'captured' : 'authorized',
     held_amount: hold, captured_amount: released ? fromCard : 0, currency: m.currency, created_at: iso(booked + 2 * 60_000),
   });
-  if (status === 'confirmed') return { id, total, fromCard };
+  if (status === 'confirmed' || status === 'reserved') return { id, total, fromCard };
 
   for (let p = 1; p <= bags; p++) {
     const bagId = crypto.randomUUID();
@@ -245,7 +251,7 @@ const OWNER_TRIPS = [
   { spot: 'Mylapore Filter Coffee House', daysAgo: 71, hour: 8, bags: 1, hours: 5, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 5, tags: ['friendly', 'careful'], comment: 'Best filter coffee, and they kept my bag safe.' },
   { spot: 'Egmore Book & Bag', daysAgo: 63, hour: 13, bags: 2, hours: 4, transport: 'train', descs: ['Grey cabin trolley', 'Brown leather bag'], stars: 4, tags: ['easy_to_find'], comment: 'Easy walk from Egmore station.', coins: 300 },
   { spot: 'Sea View Hotel', daysAgo: 52, hour: 9, bags: 2, hours: 9, transport: 'international_flight', descs: ['Large black suitcase', 'Grey cabin trolley'], stars: 5, tags: ['careful'], comment: 'Bags kept in a locked room. Very professional.' },
-  { spot: 'Santhome Guest House', daysAgo: 44, hour: 10, bags: 1, hours: 6, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 4, tags: ['friendly'], comment: 'Quiet place near the church, helpful staff.' },
+  { spot: 'Pondy Bazaar Silk Lounge', daysAgo: 44, hour: 10, bags: 1, hours: 6, transport: 'domestic_flight', descs: ['Black laptop backpack'], stars: 4, tags: ['friendly'], comment: 'Quiet place near the church, helpful staff.' },
   { spot: 'Bus Stand Café', daysAgo: 37, hour: 6, bags: 3, hours: 3, transport: 'bus', descs: ['Large black suitcase', 'Grey cabin trolley', 'Tote bag'], stars: 4, tags: ['easy_to_find'], comment: 'Handy right next to Koyambedu.' },
   { spot: 'Airport Road Dosa Point', daysAgo: 29, hour: 11, bags: 1, hours: 4, transport: 'domestic_flight', descs: ['Grey cabin trolley'], stars: 5, tags: ['friendly'], comment: 'Great dosa, bags safe, off to the airport on time.' },
   { spot: 'Night Owl Kitchen', daysAgo: 21, hour: 18, bags: 2, hours: 4, transport: 'train', descs: ['Grey cabin trolley', 'Black laptop backpack'], stars: 4, tags: ['friendly'], comment: 'Open late, which saved my evening.', coins: 250 },
@@ -336,6 +342,39 @@ for (const g of [{ name: 'Priya', bags: 1, in: 2, hours: 5 }, { name: 'Hannah', 
   addBooking({ s: marinaCafe, traveller: pick(guestPool), firstName: g.name, bags: g.bags, dropAt: now + g.in * HOUR, hours: g.hours, status: 'confirmed', transport: 'train' });
 }
 
+// Second place: Santhome Guest House, a quieter history and one guest storing bags today.
+for (let d = 60; d >= 2; d -= 3) {
+  const bags = rnd() < 0.6 ? 1 : 2;
+  const hours = randInt(3, 8);
+  const dropAt = atLocal(d, randInt(9, 14), santhome.timezone);
+  const roll = rnd();
+  const stars = roll < 0.6 ? 5 : 4;
+  addBooking({
+    s: santhome, traveller: pick(guestPool), firstName: pick(NAMES), bags, dropAt, hours, transport: pick(TRANSPORT),
+    bagDescs: Array.from({ length: bags }, () => pick(BAGS)),
+    review: rnd() < 0.4 ? { stars, tags: pick(TAGS[stars]), comment: pick(COMMENTS[stars]), language: 'en' } : undefined,
+  });
+  hosted++;
+}
+addBooking({ s: santhome, traveller: pick(guestPool), firstName: 'Ravi', bags: 1, dropAt: now - 1.5 * HOUR, hours: 6, status: 'checked_in', transport: 'domestic_flight', bagDescs: ['Blue hard-shell suitcase'] });
+
+// New requests waiting for the host: one at each place.
+const REQUESTS = [
+  { s: marinaCafe, name: 'Kenji', bags: 2, in: 1, hours: 4, transport: 'international_flight' },
+  { s: santhome, name: 'Meera', bags: 1, in: 2, hours: 5, transport: 'train' },
+];
+for (const r of REQUESTS) {
+  if (istHourLater(r.in + r.hours) < 7 || istHourLater(r.in) < 7) continue;
+  addBooking({ s: r.s, traveller: pick(guestPool), firstName: r.name, bags: r.bags, dropAt: now + r.in * HOUR, hours: r.hours, status: 'reserved', transport: r.transport });
+}
+
+// ------------------------------------------------------------------ 5. owner as a traveller today
+// Bags stored right now (shows on Home as "Your booking") and a booking for tomorrow morning.
+const nowTrip = spot('Mylapore Filter Coffee House');
+addBooking({ s: nowTrip, traveller: owner, firstName: 'Rohit', bags: 2, dropAt: now - HOUR, hours: 5, status: 'checked_in', transport: 'domestic_flight', bagDescs: ['Grey cabin trolley', 'Black laptop backpack'] });
+const tomorrow = spot('Airport Transit Inn');
+addBooking({ s: tomorrow, traveller: owner, firstName: 'Rohit', bags: 1, dropAt: atLocal(-1, 10, tomorrow.timezone), hours: 6, status: 'confirmed', transport: 'domestic_flight' });
+
 // ------------------------------------------------------------------ write
 await insertAll('bookings', rows.bookings);
 await insertAll('bags', rows.bags.map(({ _inStorage, ...b }) => b));
@@ -353,5 +392,6 @@ const fmt = (minor, cur) => new Intl.NumberFormat('en-IN', { style: 'currency', 
 const ownerLedger = rows.ledger.filter((l) => l.host_id === owner);
 console.log(`✓ ${OWNER} as a traveller: ${OWNER_TRIPS.length} past trips, ${rows.reviews.filter((r) => r.author_id === owner).length} reviewed, wallet ${coinBalance} coins`);
 console.log(`✓ Marina Café: ${hosted} past guests, ${rows.reviews.filter((r) => r.spot_id === marinaCafe.id).length} reviews, ${fmt(ownerLedger.reduce((a, l) => a + l.amount, 0), 'INR')} earned`);
-console.log(`✓ Marina Café today: ${TODAY.length} guests storing bags, ${rows.bookings.filter((b) => b.status === 'confirmed').length} arriving later, no open requests`);
+console.log(`✓ Today: ${rows.bookings.filter((b) => b.status === 'checked_in').length} bookings with bags stored, ${rows.bookings.filter((b) => b.status === 'confirmed').length} arriving later, ${rows.bookings.filter((b) => b.status === 'reserved').length} new requests`);
+console.log(`✓ ${OWNER} hosts Marina Café and Santhome Guest House, and has bags stored now plus a trip tomorrow`);
 console.log('Done. Run again on demo morning: times are relative to now.');

@@ -183,7 +183,7 @@ export function useBooking(id: string | undefined) {
     enabled: !!id,
     refetchInterval: 30_000,
     queryFn: async () => {
-      if (isPreview()) return [...PREVIEW_BOOKINGS, ...PREVIEW_HOST_BOOKINGS].find((b) => b.id === id) as Booking;
+      if (isPreview()) return [...PREVIEW_BOOKINGS, ...PREVIEW_HOST_BOOKINGS, ...PREVIEW_HOST_BOOKINGS_2].find((b) => b.id === id) as Booking;
       tickScheduler();
       const { data, error } = await supabase.from('bookings').select(BOOKING_SELECT).eq('id', id!).single();
       if (error) throw error;

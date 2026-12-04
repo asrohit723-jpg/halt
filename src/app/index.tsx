@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { useAuth, useProfile } from '@/lib/auth';
+import { signedUpAs } from '@/lib/roles';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
@@ -19,6 +20,7 @@ export default function Index() {
   }
   // Guests browse and search first; they sign in when they book.
   if (!session) return <Redirect href="/(traveller)/home" />;
-  const m = profile.data?.last_mode ?? mode;
+  // Hosts who signed up as hosts start on the host side (its first screen invites them to add their place).
+  const m = signedUpAs(session.user.user_metadata) === 'host' ? 'host' : (profile.data?.last_mode ?? mode);
   return <Redirect href={m === 'host' ? '/(host)/today' : '/(traveller)/home'} />;
 }

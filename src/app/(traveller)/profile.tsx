@@ -12,6 +12,7 @@ import { callFn } from '@/lib/api';
 import { updateProfile, useAuth, useProfile } from '@/lib/auth';
 import { confirmAsync } from '@/lib/confirm';
 import { switchMode } from '@/lib/mode';
+import { useRoles } from '@/lib/roles';
 import { usePreview } from '@/lib/preview';
 import { useTeam, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
@@ -34,6 +35,7 @@ function Profile() {
   const [picker, setPicker] = useState<null | 'lang' | 'cur'>(null);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const roles = useRoles();
   const uid = session?.user.id;
 
   async function checkUpdates() {
@@ -113,8 +115,9 @@ function Profile() {
           </View>
         </PressCard>
 
-        <ListGroup title={t('profile.hostingTitle')}>
-          <ListRow icon="storefront-outline" title={t('profile.switchToHost')} subtitle={t('profile.hostingSub')} onPress={() => switchMode(uid, 'host')} />
+        <ListGroup title={roles.isHost ? t('profile.hostingTitle') : t('profile.more')}>
+          {/* The switch only shows for people who both travel and host. */}
+          {roles.isHost ? <ListRow icon="storefront-outline" title={t('profile.switchToHost')} subtitle={t('profile.hostingSub')} onPress={() => switchMode(uid, 'host')} /> : null}
           <ListRow
             icon="briefcase-outline"
             title={team.data ? team.data.name : t('teams.profileRow')}

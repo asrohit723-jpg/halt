@@ -35,12 +35,15 @@ export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const dest = (next && next.startsWith('/') ? next : '/') as '/';
   const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<Mode>('signin');
+  // Coming from "List your place": start on sign-up as a host.
+  const [mode, setMode] = useState<Mode>(next === '/host/onboarding' ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [name, setName] = useState('');
   const [agree, setAgree] = useState(false);
+  // Sign up as a traveller (store bags) or a host (keep bags at your place).
+  const [role, setRole] = useState<'traveller' | 'host'>(next === '/host/onboarding' ? 'host' : 'traveller');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Email code step: shown after sign-up (or a sign-in to an unconfirmed account).
@@ -104,6 +107,7 @@ export default function SignIn() {
         options: {
           data: {
             name: name.trim(),
+            role,
             terms_accepted: true,
             language: i18n.language,
           },
@@ -114,12 +118,21 @@ export default function SignIn() {
       if (!data.session && (data.user?.identities?.length ?? 0) === 0) return setError(t('auth.exists'));
       // Confirmation on: the server emailed a code. Off: we already have a session.
       if (!data.session) return askForCode();
-      router.replace(dest);
+      afterSignUp();
     } catch (err: any) {
       setError(err?.message ?? t('common.offline'));
     } finally {
       setBusy(false);
     }
+  }
+
+  // New hosts go straight to adding their place; travellers to where they were heading.
+  function afterSignUp() {
+    if (role === 'host') {
+      useApp.getState().setMode('host');
+      return router.replace('/host/onboarding');
+    }
+    router.replace(dest);
   }
 
   function askForCode() {
@@ -143,7 +156,7 @@ export default function SignIn() {
         setCode('');
         return setError(t('auth.codeWrong'));
       }
-      router.replace(dest);
+      afterSignUp();
     } catch (err: any) {
       setError(err?.message ?? t('common.offline'));
     } finally {
@@ -364,6 +377,42 @@ export default function SignIn() {
 
               {!isConfigured ? <Banner text={t('common.notConfigured')} tone="warning" /> : null}
 
+              {mode === 'signup' ? (
+                <View style={{ marginBottom: space.lg }}>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text, marginBottom: space.sm }}>{t('auth.roleTitle')}</Text>
+                  <View style={{ flexDirection: 'row', gap: space.sm }}>
+                    {(
+                      [
+                        { key: 'traveller', icon: 'briefcase', title: t('auth.roleTraveller'), sub: t('auth.roleTravellerSub') },
+                        { key: 'host', icon: 'storefront', title: t('auth.roleHost'), sub: t('auth.roleHostSub') },
+                      ] as const
+                    ).map((r) => {
+                      const on = role === r.key;
+                      return (
+                        <Pressable
+                          key={r.key}
+                          onPress={() => setRole(r.key)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: on }}
+                          testID={`role-${r.key}`}
+                          style={{
+                            flex: 1,
+                            gap: 6,
+                            padding: space.md,
+                            borderRadius: radius.md,
+                            borderWidth: on ? 2 : 1,
+                            borderColor: on ? colors.accent : colors.border,
+                            backgroundColor: on ? colors.accentSoft : colors.bg,
+                          }}>
+                          <Ionicons name={r.icon} size={22} color={on ? colors.accent : colors.text} />
+                          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{r.title}</Text>
+                          <Text style={{ fontSize: 13, color: colors.muted }}>{r.sub}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
               {mode === 'signup' ? (
                 <Field
                   label={t('auth.name')}

@@ -96,7 +96,7 @@ function Reserve() {
         window.location.assign(res.url);
         return;
       }
-      await WebBrowser.openAuthSessionAsync(res.url, returnBase);
+      await WebBrowser.openAuthSessionAsync(res.url, returnBase, { preferEphemeralSession: true }); // no "wants to use stripe.com to Sign In" alert
       qc.invalidateQueries({ queryKey: ['bookings'] });
       router.replace(`/booking/${res.booking_id}?from=checkout`);
     } catch (e: any) {

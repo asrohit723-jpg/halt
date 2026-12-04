@@ -91,7 +91,7 @@ export function Screen({
   const [scrollY] = useState(() => new Animated.Value(0)); // state, not a ref: it is read while rendering
   const body = scroll ? (
     <Animated.ScrollView
-      contentContainerStyle={[padded && styles.padded, { paddingBottom: space.xxxl }]}
+      contentContainerStyle={[padded && styles.padded, { paddingBottom: Platform.OS === 'ios' ? 120 : space.xxxl }]} // iOS: room to scroll the last row clear of the floating tab bar
       {...keyboardScrollProps}
       automaticallyAdjustKeyboardInsets={!footer} // with a footer, the lift below already shrinks the scroll area
       // Start below the (see-through) iOS navigation bar, unless a photo header should run under the clock.

@@ -36,6 +36,7 @@ export default function RootLayout() {
               headerTransparent: false,
               headerStyle: { backgroundColor: colors.bg },
               headerTitleAlign: 'center',
+              title: '', // never show a raw route name like host/checkin/[id] while a screen loads
             }}>
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="sign-in" options={{ headerShown: false, statusBarStyle: 'light' }} />

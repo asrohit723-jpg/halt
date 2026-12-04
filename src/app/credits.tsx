@@ -42,7 +42,7 @@ export default function Wallet() {
       const returnBase = Platform.OS === 'web' ? `${window.location.origin}/credits` : Linking.createURL('credits');
       const r = await callFn<{ url: string }>('buy_credits', { market, amount, return_base: returnBase }, { requestId: (rid.current[k] ??= newRequestId()) });
       if (Platform.OS === 'web') return window.location.assign(r.url);
-      await WebBrowser.openAuthSessionAsync(r.url, returnBase);
+      await WebBrowser.openAuthSessionAsync(r.url, returnBase, { preferEphemeralSession: true }); // no "wants to use stripe.com to Sign In" alert
       // The webhook adds the coins; check a few times.
       for (const ms of [1500, 4000, 8000]) setTimeout(() => qc.invalidateQueries({ queryKey: ['wallet'] }), ms);
     } catch (e: any) {

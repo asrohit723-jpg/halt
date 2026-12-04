@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking as RNLinking, Text, View } from 'react-native';
+import { ActivityIndicator, Linking as RNLinking, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -355,7 +355,8 @@ export default function BookingScreen() {
                   danger
                   title={t('booking.cancel')}
                   subtitle={t('booking.cancelSub')}
-                  onPress={async () => (await confirmAsync(t('booking.cancelConfirm'))) && act('cancel_booking', { booking_id: b.id })}
+                  right={busy === 'cancel_booking' ? <ActivityIndicator color={colors.danger} /> : undefined}
+                  onPress={busy ? undefined : async () => (await confirmAsync(t('booking.cancelConfirm'))) && act('cancel_booking', { booking_id: b.id })}
                 />
               ) : null}
               {DEMO_MODE && STORED.includes(b.status) ? (

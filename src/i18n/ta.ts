@@ -278,6 +278,8 @@ const ta: DeepPartial<Dict> = {
     listSpot: "உங்கள் இடத்தைச் சேர்க்கவும்",
     you: "நீங்கள்",
     hostPrice: "விலையை உரிமையாளர் நிர்ணயித்தார்",
+    pickupShort: "பெறுதல்",
+    checking: "இந்த இடத்தைச் சரிபார்க்கிறோம்…",
   },
   home: {
     anyLanguage: "எந்த மொழியிலும் எழுதலாம்",

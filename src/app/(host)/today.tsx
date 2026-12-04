@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -203,6 +203,12 @@ export default function Today() {
     { key: 'arriving', label: t('host.arrivals'), count: arriving.length },
     { key: 'storing', label: t('host.storing'), count: inside.length },
   ];
+  // Coming back to Today (e.g. after accepting on the guest page): pick the tab that needs attention again.
+  useFocusEffect(
+    useCallback(() => {
+      setTab(null);
+    }, []),
+  );
   // Open on the first tab that needs attention, once bookings have loaded.
   if (!tab && !bookingsQ.isLoading) setTab((tabs.find((x) => x.count > 0)?.key ?? 'requests') as Tab);
   const current = tab ?? 'requests';

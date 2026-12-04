@@ -278,6 +278,8 @@ const de: DeepPartial<Dict> = {
     listSpot: "Ort anmelden",
     you: "Du",
     hostPrice: "Preis vom Gastgeber festgelegt",
+    pickupShort: "Abholung",
+    checking: "Wir prüfen diesen Spot…",
   },
   home: {
     anyLanguage: "Jede Sprache geht",

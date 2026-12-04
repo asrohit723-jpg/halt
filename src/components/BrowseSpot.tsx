@@ -82,7 +82,7 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
     <View style={{ gap: space.md }}>
       {notThen ? <Banner tone="warning" text={t('explore.notThen')} /> : null}
       {planner.error ? <ErrorState error={planner.error} /> : null}
-      {planner.busy ? <ProgressLine text={t('home.finding')} /> : null}
+      {planner.busy ? <ProgressLine text={t('explore.checking')} /> : null}
       {/* Drop off → pick up, and how many bags. Pick-up is the latest time the traveller comes back. */}
       <View style={styles.times}>
         <View style={styles.timeCell}>
@@ -91,7 +91,7 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
         </View>
         <Ionicons name="arrow-forward" size={16} color={colors.faint} />
         <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityHint={t('explore.pickupHelp')} style={[styles.timeCell, styles.timeEdit]}>
-          <Text style={styles.timeLabel}>{t('explore.pickupBy')}</Text>
+          <Text style={styles.timeLabel}>{t('explore.pickupShort')}</Text>
           <Row style={{ gap: 4 }}>
             <Text style={styles.timeValue}>{time(pick, tz)}</Text>
             <Ionicons name="chevron-down" size={14} color={colors.muted} />

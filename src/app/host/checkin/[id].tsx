@@ -78,7 +78,7 @@ export default function CheckIn() {
 
   return (
     <Screen edges={[]} footer={<Button title={t('scan.finish')} onPress={finish} loading={busy} disabled={!all.length} />}>
-      <Stack.Screen options={{ title: t('scan.checkinFor', { name: b.first_name ?? '', bags: t('common.bags', { count: b.bag_count }) }) }} />
+      <Stack.Screen options={{ title: '' }} />
       <Title>{t('scan.checkinFor', { name: b.first_name ?? '', bags: t('common.bags', { count: b.bag_count }) })}</Title>
       {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
       {all.map((g) => (

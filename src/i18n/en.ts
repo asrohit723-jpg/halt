@@ -274,6 +274,8 @@ const en = {
     listSpot: "List your place",
     you: "You",
     hostPrice: "Price set by the host",
+    pickupShort: "Pick up",
+    checking: "Checking this spot…",
   },
   home: {
     anyLanguage: "Any language works",

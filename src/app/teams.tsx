@@ -43,7 +43,7 @@ export default function Teams() {
       const r = await callFn<{ url: string }>('team_create', { name: companyName.trim(), return_base: returnBase }, { requestId: rid.current.create });
       rid.current.create = newRequestId();
       if (Platform.OS === 'web') return window.location.assign(r.url);
-      await WebBrowser.openAuthSessionAsync(r.url, returnBase);
+      await WebBrowser.openAuthSessionAsync(r.url, returnBase, { preferEphemeralSession: true }); // no "wants to use stripe.com to Sign In" alert
       // The webhook activates the team; check a few times.
       for (const ms of [0, 1500, 4000, 8000]) setTimeout(refresh, ms);
     } catch (e: any) {

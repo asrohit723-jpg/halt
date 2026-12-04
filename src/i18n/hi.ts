@@ -278,6 +278,8 @@ const hi: DeepPartial<Dict> = {
     listSpot: "अपनी जगह जोड़ें",
     you: "आप",
     hostPrice: "दाम मेज़बान ने तय किया है",
+    pickupShort: "लेना",
+    checking: "यह जगह जाँच रहे हैं…",
   },
   home: {
     anyLanguage: "कोई भी भाषा चलेगी",

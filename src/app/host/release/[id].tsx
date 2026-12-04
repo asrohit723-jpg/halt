@@ -109,7 +109,7 @@ export default function Release() {
 
   return (
     <Screen edges={[]} footer={receipt || (!open.length && Object.keys(results).length) ? <Button title={t('common.done')} onPress={() => router.replace('/(host)/today')} /> : undefined}>
-      <Stack.Screen options={{ title: t('scan.releaseFor', { name: b.first_name ?? '' }) }} />
+      <Stack.Screen options={{ title: '' }} />
       <Title>{t('scan.releaseFor', { name: b.first_name ?? '' })}</Title>
       {b.collector_name ? <Banner tone="info" text={t('host.collectorIs', { name: b.collector_name })} /> : null}
 

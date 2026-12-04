@@ -190,7 +190,11 @@ function Bookings() {
   const { t } = useTranslation();
   const q = useMyBookings();
   const all = q.data ?? [];
-  const active = all.filter((b) => ACTIVE.includes(b.status));
+  // Bags already at a store come first, then upcoming drop-offs by time.
+  const STORED = ["checked_in", "partially_released", "overstay", "payment_failed"];
+  const active = all
+    .filter((b) => ACTIVE.includes(b.status))
+    .sort((a, b) => Number(STORED.includes(b.status)) - Number(STORED.includes(a.status)) || Date.parse(a.drop_at) - Date.parse(b.drop_at));
   const past = all.filter((b) => !ACTIVE.includes(b.status));
   const [tab, setTab] = useState<"upcoming" | "past" | null>(null);
   const [city, setCity] = useState<string | null>(null);

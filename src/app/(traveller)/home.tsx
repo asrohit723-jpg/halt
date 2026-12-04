@@ -36,7 +36,11 @@ export default function Home() {
   const now = useNow();
   const [cat, setCat] = useState<Cat>('all');
 
-  const active = (bookings.data ?? []).find((b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000));
+  // The booking that matters most right now: bags in storage first, then the next drop-off.
+  const STORED = ['checked_in', 'partially_released', 'overstay', 'payment_failed'];
+  const active = (bookings.data ?? [])
+    .filter((b) => ACTIVE.includes(b.status) && (b.status !== 'rejected' || now - Date.parse(b.drop_at) < 6 * 3_600_000))
+    .sort((a, b) => Number(STORED.includes(b.status)) - Number(STORED.includes(a.status)) || Date.parse(a.drop_at) - Date.parse(b.drop_at))[0];
   const list = nearby.spots.filter((s) => cat === 'all' || s.type === cat);
   const points: MapPoint[] = [
     ...list.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, label: s.name, kind: 'spot' as const, pill: s.reviews ? `★ ${s.rating.toFixed(1)}` : s.name })),

@@ -134,6 +134,8 @@ export default function BookingScreen() {
   const plan = extras.data?.plan;
   const suggestion = plan?.suggestion;
   const capturedEv = extras.data?.events.find((e) => e.type === 'payment_captured');
+  // Halt for Teams: the company's name is recorded on the 'paid' / 'team_billed' events.
+  const teamName = b?.billed_to_team_id ? (extras.data?.events.find((e) => e.detail?.team)?.detail?.team as string | undefined) ?? '' : null;
   const closesAt = b.closes_at_snapshot ? Date.parse(b.closes_at_snapshot) : null;
   const closedNow = STORED.includes(b.status) && closesAt != null && closesAt < now && !b.spots.is_24h;
   const reviewed = extras.data?.events.some((e) => e.type === 'reviewed');
@@ -284,7 +286,14 @@ export default function BookingScreen() {
         {/* Receipt */}
         {DONE.includes(b.status) && b.final_amount != null ? (
           <Section title={t('booking.receipt')}>
-            <Text style={[type.h3, { marginBottom: space.md }]}>{t('booking.released', { paid: money(b.final_amount, b.currency), hold: money(b.hold_amount, b.currency) })}</Text>
+            {teamName != null ? (
+              <>
+                <Text style={[type.h3, { marginBottom: space.md }]}>{t('teams.receiptBilled', { name: teamName })}</Text>
+                {b.team_bag_hours != null ? <KV k={t('teams.receiptHours')} v={t('teams.hoursShort', { h: Number(b.team_bag_hours) })} /> : null}
+              </>
+            ) : (
+              <Text style={[type.h3, { marginBottom: space.md }]}>{t('booking.released', { paid: money(b.final_amount, b.currency), hold: money(b.hold_amount, b.currency) })}</Text>
+            )}
             {b.credits_used > 0 ? (
               <>
                 <KV k={b.coins_used ? t('wallet.coinsLine', { count: b.coins_used }) : t('booking.creditsLine')} v={money(b.credits_used, b.currency)} />

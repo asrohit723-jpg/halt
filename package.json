@@ -78,7 +78,9 @@
     "update": "sh scripts/publish-update.sh",
     "update:env": "sh scripts/eas-env-push.sh",
     "go": "expo start --tunnel ngrok --go",
-    "ios:device": "sh scripts/ios-device.sh"
+    "ios:device": "sh scripts/ios-device.sh",
+    "stripe:setup": "node --env-file=.env scripts/stripe-setup.mjs",
+    "teams:check": "node --env-file=.env scripts/teams-check.mjs"
   },
   "private": true,
   "engines": {

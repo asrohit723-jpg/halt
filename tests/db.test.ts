@@ -230,6 +230,44 @@ describe('Halt Coins wallet', () => {
   });
 });
 
+describe('Halt for Teams', () => {
+  let teamId = '';
+  beforeAll(async () => {
+    teamId = (
+      await db.query<{ id: string }>(
+        `insert into teams (name, admin_user_id, invite_code, stripe_customer_id, status) values ('Acme Ltd', $1, 'ACME2345', 'cus_test', 'active') returning id`,
+        [A],
+      )
+    ).rows[0].id;
+    await db.query(`insert into team_members (team_id, user_id) values ($1, $2), ($1, $3)`, [teamId, A, B]);
+  });
+
+  it('members read the team name and status, not the invite code or Stripe IDs', async () => {
+    const r = await as(B, `select id, name, status from teams`);
+    expect(r.rows).toEqual([{ id: teamId, name: 'Acme Ltd', status: 'active' }]);
+    await expect(as(B, `select invite_code from teams`)).rejects.toThrow(/permission denied/);
+    await expect(as(A, `select stripe_customer_id from teams`)).rejects.toThrow(/permission denied/);
+  });
+  it('people outside the team see nothing', async () => {
+    expect((await as(H, `select id from teams`)).rows).toHaveLength(0);
+    expect((await as(H, `select team_id from team_members`)).rows).toHaveLength(0);
+  });
+  it('the admin sees every member; a member sees only their own row', async () => {
+    expect((await as(A, `select user_id from team_members`)).rows).toHaveLength(2);
+    expect((await as(B, `select user_id from team_members`)).rows).toEqual([{ user_id: B }]);
+  });
+  it('the app cannot create, join or change teams directly', async () => {
+    await expect(as(H, `insert into teams (name, admin_user_id, invite_code) values ('X Co', $1, 'XXXX2345')`, [H])).rejects.toThrow(/permission denied/);
+    await expect(as(H, `insert into team_members (team_id, user_id) values ($1, $2)`, [teamId, H])).rejects.toThrow(/permission denied/);
+    await expect(as(A, `update teams set status = 'active'`)).rejects.toThrow(/permission denied/);
+  });
+  it('one team per person, and invite codes are 8 unambiguous characters', async () => {
+    const other = (await db.query<{ id: string }>(`insert into teams (name, admin_user_id, invite_code) values ('Other', $1, 'OTHR2345') returning id`, [H])).rows[0].id;
+    await expect(db.query(`insert into team_members (team_id, user_id) values ($1, $2)`, [other, B])).rejects.toThrow(/duplicate|unique/);
+    await expect(db.query(`insert into teams (name, admin_user_id, invite_code) values ('Bad', $1, 'short')`, [H])).rejects.toThrow(/check/);
+  });
+});
+
 describe('row level security', () => {
   it('a second user cannot read the first user’s booking, plan or private spot data', async () => {
     const own = await as(A, 'select id from bookings');

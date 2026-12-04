@@ -128,6 +128,48 @@ The owner's profile is a demo profile, so rehearsal bookings are cleared by the 
 
 Second run: Profile → Halt Wallet → buy 525 coins for ₹500, book again with **Halt Coins**, host taps **Reject**, the traveller taps **Move my booking here**, release, and the receipt shows the coins used and the unused coins come back.
 
+**What to show the judges (Make it Count):** the full script is in [docs/DEMO.md](docs/DEMO.md).
+1. Lead with the overseas traveller and the price.
+2. Make one London booking in GBP with `4000 0082 6000 0000`.
+3. Show a declined card, `4000 0000 0000 0002`: the booking stays unpaid and the slots are freed.
+4. Show the webhook flipping the booking to Reserved on its own.
+5. Show Halt for Teams, from one release to the meter event to the upcoming invoice.
+
+## Halt for Teams (usage billing that ends in an invoice)
+
+A company abroad subscribes once, its staff store bags without paying each time, and the company gets one monthly invoice at **US$0.50 per bag-hour**.
+
+**Flow:**
+
+1. **Create:** Profile → Halt for Teams → company name → **Start**. Stripe Checkout runs in subscription mode with the metered price; the card is saved and usage is billed in arrears. The webhook (`checkout.session.completed`) makes the team active and shows its 8-character invite code.
+2. **Join:** Profile → Halt for Teams → invite code → **Join**.
+3. **Book:** members see **Bill my company (Acme Ltd)**, on by default. There's no card hold: the slots are reserved and the booking is confirmed at once. Card, coins and team billing are mutually exclusive.
+4. **Release:** nothing is captured. Each released bag sends one meter event to the **team's** Stripe Customer, with `value` set to that bag's hours and `identifier` set to `halt:bag:<bag id>`, so a retried release never counts twice. The host's share goes to the ledger as usual.
+5. **Admin view:** bag-hours this month against the cap, Stripe's **upcoming invoice preview** (`invoices.createPreview`), the invite code and the last 10 team bookings. Meter events are processed asynchronously, so the total shows **Updating…** until the preview catches up with the usage sent.
+
+**Rules:**
+
+- Only an `active` team can be billed.
+- `customer.subscription.updated` / `.deleted` and `invoice.payment_failed` set the team to `past_due` or `canceled`, which turns off team billing for new bookings. A cancelled team never comes back, even if events arrive out of order.
+- The meter does not enforce limits, so the backend caps each team at **200 bag-hours a month** (released usage plus open team bookings). Over the cap, the member pays by card.
+
+**Setup (test mode):**
+
+1. `npm run stripe:setup` (`scripts/stripe-setup.mjs`, safe to run again) checks or creates:
+   - the bag-hours meter (`halt_bag_hours`, sum of `value` per `stripe_customer_id`);
+   - the product `HALT · Teams bag storage`;
+   - the metered USD price (lookup key `halt_teams_bag_hour_usd`).
+
+   It also adds the subscription and invoice events to Halt's webhook endpoint, and prints the price ID.
+2. Set that price ID as the `STRIPE_TEAMS_PRICE_ID` function secret.
+3. Check the Stripe side end to end with `npm run teams:check`. It uses a throwaway test customer: 2 bags × 6 h gives meter events totalling 12, a retried event changes nothing, and the preview shows US$6.00.
+
+**Code:**
+
+- Tables: `teams` and `team_members` (RLS: members read the name and status only; the invite code and Stripe IDs come from `team_status`), plus `bookings.billed_to_team_id`.
+- Functions: `team_create`, `team_join` and `team_status`.
+- The team path is in `start_checkout`, and metering at release is in `settleBooking`.
+
 ## How we use AI
 
 AI is the product, not a feature. Three deep jobs and one light one, each with a fallback so the app never fails because the AI did:
@@ -152,10 +194,12 @@ Safety rules stay in code: the AI chooses among candidates that already passed t
 | --- | --- |
 | Checkout with manual capture | Hold at booking (`daily cap × bags × days`, max 3 days), exact usage charge at pickup |
 | Saved payment method | Extensions, overnight stays and overstays beyond the hold (off-session charge) |
-| Webhooks | Confirm bookings and reconcile every payment (signature verified with the async method, event IDs stored, forward-only) |
+| Webhooks | Confirm bookings, reconcile every payment and keep Teams subscriptions in step (signature verified with the async method, event IDs stored, forward-only) |
 | Customers | One per traveller (and one per Teams company); named `HALT · …` with `metadata.app = halt` |
 | Checkout (Halt Coins packs) | Prepaid credit for Halt's own service |
-| Billing meters | Records every bag-hour as usage (`halt_bag_hours`) |
+| Billing meter (sum) | Every bag-hour as usage (`halt_bag_hours`, named `HALT · bag-hours`); for Teams, one event per released bag on the company's Customer |
+| Metered price + subscription | Halt for Teams: `HALT · Teams bag storage`, US$0.50 per bag-hour, monthly, started through Checkout in subscription mode |
+| Upcoming invoice preview + invoices | The Teams admin sees the running total (`invoices.createPreview`); Stripe issues the monthly invoice |
 
 **Abuse protection** is our own: per-user (3 a minute) and per-IP (10 an hour) limits on Checkout creation, at most 3 open pending payments per user, and Supabase Auth sign-up limits.
 

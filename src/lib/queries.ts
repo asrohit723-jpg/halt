@@ -19,6 +19,34 @@ export interface CoinTx {
   created_at: string;
 }
 
+/** Halt for Teams: the signed-in user's company (members get name and status; the admin gets usage too). */
+export interface TeamStatus {
+  id: string;
+  name: string;
+  status: 'pending' | 'active' | 'past_due' | 'canceled';
+  role: 'admin' | 'member';
+  cap: number;
+  invite_code?: string;
+  members?: number;
+  bag_hours_month?: number;
+  expected_cents?: number;
+  preview?: { total: number; currency: string; period_end: number | null; quantity: number | null } | null;
+  recent?: { id: string; code: string; status: string; bags: number; drop_at: string; released_at: string | null; bag_hours: number | null; first_name: string | null; spot: string | null }[];
+}
+
+export function useTeam() {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['team', session?.user.id],
+    enabled: !!session,
+    queryFn: async () => {
+      if (isPreview()) return null;
+      const r = await callFn<{ team: TeamStatus | null }>('team_status', {}, { mutating: false });
+      return r.team;
+    },
+  });
+}
+
 /** Halt Coins: the wallet balance and its latest movements. */
 export function useWallet() {
   const { session } = useAuth();
@@ -79,6 +107,8 @@ export interface Booking {
   coins_held?: number;
   coins_used?: number;
   coins_earned?: number;
+  billed_to_team_id?: string | null;
+  team_bag_hours?: number | null;
   collector_name: string | null;
   late_eta: string | null;
   host_wait_until: string | null;

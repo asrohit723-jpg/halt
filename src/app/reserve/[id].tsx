@@ -7,13 +7,13 @@ import { router, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Button, EmptyState, IconButton, KV, LinkText, Rating, Row, Screen, Section, Small, SpotPhoto } from '@/components/ui';
+import { Banner, Button, EmptyState, IconButton, KV, LinkText, Rating, Row, Screen, Section, Small, SpotPhoto, Toggle } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useProfile } from '@/lib/auth';
 import { durationMin, money, moneyWithApprox, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
 import { isPreview } from '@/lib/preview';
-import { useMarkets, useWallet } from '@/lib/queries';
+import { useMarkets, useTeam, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
@@ -33,6 +33,12 @@ export default function Reserve() {
   const wallet = useWallet();
   const markets = useMarkets();
   const [method, setMethod] = useState<'card' | 'coins'>('card');
+  // Halt for Teams: members of an active company bill it by default (no card hold). Card, coins and
+  // team billing are mutually exclusive.
+  const team = useTeam();
+  const [teamChoice, setTeamChoice] = useState<boolean | null>(null);
+  const teamName = team.data?.status === 'active' ? team.data.name : null;
+  const billTeam = !!teamName && (teamChoice ?? true);
 
   const header = (
     <Row style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm }}>
@@ -50,7 +56,7 @@ export default function Reserve() {
   const coinValue = (markets.data ?? []).find((m) => m.code === plan.market.code)?.coin_value ?? 100;
   const have = wallet.data?.coins ?? 0;
   const need = coinsFor(card.hold, coinValue);
-  const coinsCoverAll = method === 'coins' && have >= need;
+  const coinsCoverAll = !billTeam && method === 'coins' && have >= need;
 
   async function pay() {
     if (busy) return;
@@ -58,7 +64,7 @@ export default function Reserve() {
     setErr(null);
     try {
       const returnBase = Platform.OS === 'web' ? `${window.location.origin}/booking/` : Linking.createURL('booking/');
-      const res = await callFn<{ booking_id: string; url: string | null; paid_with: 'card' | 'coins' }>(
+      const res = await callFn<{ booking_id: string; url: string | null; paid_with: 'card' | 'coins' | 'team' }>(
         'start_checkout',
         {
           spot_id: card!.id,
@@ -67,7 +73,8 @@ export default function Reserve() {
           collect_by: new Date(card!.collect_by).toISOString(),
           relaxed: !!card!.relaxed,
           return_base: returnBase,
-          use_coins: method === 'coins',
+          use_coins: !billTeam && method === 'coins',
+          bill_team: billTeam,
           plan: {
             departure: plan!.parsed.departure,
             departure_at: plan!.parsed.departure_at,
@@ -78,7 +85,7 @@ export default function Reserve() {
         },
         { requestId: requestId.current },
       );
-      if (isPreview() || res.paid_with === 'coins' || !res.url) {
+      if (isPreview() || res.paid_with === 'coins' || res.paid_with === 'team' || !res.url) {
         qc.invalidateQueries({ queryKey: ['bookings'] });
         qc.invalidateQueries({ queryKey: ['wallet'] });
         router.replace(`/booking/${res.booking_id}`);
@@ -93,6 +100,10 @@ export default function Reserve() {
       router.replace(`/booking/${res.booking_id}?from=checkout`);
     } catch (e: any) {
       setErr(e.code === 'blocked' ? t('reserve.blocked') : e.message);
+      if (e.code === 'team_cap' || e.code === 'team_not_active') {
+        setTeamChoice(false); // fall back to card for this booking
+        qc.invalidateQueries({ queryKey: ['team'] });
+      }
       requestId.current = newRequestId(); // a failed attempt may be retried as a new request
     } finally {
       setBusy(false);
@@ -100,7 +111,15 @@ export default function Reserve() {
   }
 
   return (
-    <Screen edges={['top']} header={header} footer={<Button title={coinsCoverAll ? t('wallet.payWithCoins') : t('reserve.pay')} onPress={pay} loading={busy} testID="pay" icon={coinsCoverAll ? 'logo-bitcoin' : 'lock-closed'} />}>
+    <Screen edges={['top']} header={header} footer={
+        <Button
+          title={billTeam ? t('teams.bookTeam', { name: teamName }) : coinsCoverAll ? t('wallet.payWithCoins') : t('reserve.pay')}
+          onPress={pay}
+          loading={busy}
+          testID="pay"
+          icon={billTeam ? 'briefcase' : coinsCoverAll ? 'logo-bitcoin' : 'lock-closed'}
+        />
+      }>
       <Stack.Screen options={{ headerShown: false }} />
       <Row style={{ gap: space.lg, alignItems: 'center' }}>
         <SpotPhoto uri={card.storefront_url} spotType={card.type} height={96} style={{ width: 110 }} />
@@ -127,7 +146,18 @@ export default function Reserve() {
       </Section>
 
       <Section title={t('wallet.payTitle')}>
-        <View style={{ gap: space.sm }}>
+        {teamName ? (
+          <Row
+            style={{ gap: space.md, alignItems: 'center', padding: space.lg, borderRadius: radius.md, borderWidth: billTeam ? 2 : 1, borderColor: billTeam ? colors.ink : colors.border, marginBottom: space.sm }}>
+            <Ionicons name="briefcase-outline" size={22} color={colors.text} />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.body, { fontWeight: '700' }]}>{t('teams.billTeam', { name: teamName })}</Text>
+              <Small>{t('teams.billTeamSub')}</Small>
+            </View>
+            <Toggle value={billTeam} onValueChange={(v) => setTeamChoice(v)} label={t('teams.billTeam', { name: teamName })} />
+          </Row>
+        ) : null}
+        <View style={{ gap: space.sm, opacity: billTeam ? 0.4 : 1 }} pointerEvents={billTeam ? 'none' : 'auto'}>
           <PayOption
             selected={method === 'card'}
             icon="card-outline"
@@ -150,7 +180,9 @@ export default function Reserve() {
 
       <Section title={t('reserve.howHold')}>
         <Text style={[type.body, { lineHeight: 24 }]}>
-          {t('reserve.hold', { hold: money(card.hold, cur), from: money(plan.market.first_block_price * bags, cur), bags: t('common.bags', { count: bags }) })}
+          {billTeam
+            ? t('teams.noHold', { name: teamName })
+            : t('reserve.hold', { hold: money(card.hold, cur), from: money(plan.market.first_block_price * bags, cur), bags: t('common.bags', { count: bags }) })}
         </Text>
       </Section>
 

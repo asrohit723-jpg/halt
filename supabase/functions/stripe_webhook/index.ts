@@ -30,12 +30,49 @@ async function authorised(bookingId: string, pi: Stripe.PaymentIntent) {
   }
 }
 
+/** Stripe subscription status → team status. A cancelled team never comes back (events can arrive out of order). */
+function teamStatus(sub: string): 'active' | 'past_due' | 'canceled' | null {
+  if (sub === 'active' || sub === 'trialing') return 'active';
+  if (sub === 'past_due' || sub === 'unpaid' || sub === 'incomplete') return 'past_due';
+  if (sub === 'canceled' || sub === 'incomplete_expired') return 'canceled';
+  return null;
+}
+
+async function setTeamStatus(match: { subscription?: string | null; teamId?: string | null }, status: 'active' | 'past_due' | 'canceled') {
+  let q = db.from('teams').update({ status }).neq('status', 'canceled');
+  if (match.teamId) q = q.eq('id', match.teamId);
+  else if (match.subscription) q = q.eq('stripe_subscription_id', match.subscription);
+  else return;
+  await q;
+}
+
 async function handle(event: Stripe.Event) {
   switch (event.type) {
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const sub = event.data.object as Stripe.Subscription;
+      if (sub.metadata?.app !== 'halt' || !sub.metadata?.team_id) break;
+      const st = event.type === 'customer.subscription.deleted' ? 'canceled' : teamStatus(sub.status);
+      if (st) await setTeamStatus({ teamId: sub.metadata.team_id }, st);
+      break;
+    }
+    case 'invoice.payment_failed': {
+      const inv = event.data.object as any;
+      const subId = inv.parent?.subscription_details?.subscription ?? inv.subscription ?? null;
+      const id = typeof subId === 'string' ? subId : subId?.id;
+      if (id) await setTeamStatus({ subscription: id }, 'past_due');
+      break;
+    }
     case 'checkout.session.completed': {
       const s = event.data.object as Stripe.Checkout.Session;
       const kind = s.metadata?.kind;
-      if (kind === 'hold' && s.metadata?.booking_id && s.payment_intent) {
+      if (kind === 'team_subscription' && s.metadata?.team_id && s.subscription) {
+        const subId = typeof s.subscription === 'string' ? s.subscription : s.subscription.id;
+        const sub = await stripe().subscriptions.retrieve(subId);
+        await db.from('teams').update({ stripe_subscription_id: subId }).eq('id', s.metadata.team_id);
+        const st = teamStatus(sub.status);
+        if (st) await setTeamStatus({ teamId: s.metadata.team_id }, st);
+      } else if (kind === 'hold' && s.metadata?.booking_id && s.payment_intent) {
         const pi = await stripe().paymentIntents.retrieve(typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent.id);
         await authorised(s.metadata.booking_id, pi);
       } else if (kind === 'credit_pack' && s.payment_status === 'paid') {

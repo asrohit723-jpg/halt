@@ -16,7 +16,9 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
 - **Sign in / sign up:** email and password (`src/app/sign-in.tsx`). Supabase email confirmation is **off**, so a new account works immediately and no email is sent. Emailed one-time codes were tried and dropped: the built-in Supabase mailer can't send codes without custom SMTP and allows only about 2 emails an hour.
 - **Payments:** Stripe Checkout with manual capture is the main and default way to pay. Hold at booking, exact capture at pickup.
 - **Halt Coins wallet** (`src/app/credits.tsx`): reward points, with 50 on sign-up and 5% back on card stays. You can also buy packs through Stripe. Optionally pay a booking with coins (all of it if the balance covers the hold, otherwise coins first at pickup).
-- **Host earnings:** recorded in the ledger. **Real payouts to cafés (Stripe Connect) are not built.**
+- **Halt for Teams** (`src/app/teams.tsx`; functions `team_create`, `team_join`, `team_status`): a company subscribes through Checkout in subscription mode to a metered USD price (US$0.50 per bag-hour, `npm run stripe:setup`). Members book with "Bill my company" (no card hold); each released bag sends a meter event to the company's Stripe Customer (identifier = bag ID); the admin sees usage and Stripe's upcoming invoice preview. The cap is 200 bag-hours a month. `npm run teams:check` verifies the Stripe path. README → "Halt for Teams".
+- **Host earnings:** recorded in the ledger; Halt is the seller in the hackathon. **Real payouts to cafés (Stripe Connect) are not built**; see "Host payouts: how we'd launch" in `ONE_PAGER.md`.
+- **Hackathon rules (Make it Count):** no Radar, UPI, wallet, Adaptive Pricing or stablecoin claims. Every Stripe object Halt creates is prefixed `HALT · ` with `metadata.app = halt`. Customers are synthetic (no email). Never change Stripe objects that aren't Halt's. The judge demo script is `docs/DEMO.md`.
 - **Maps:** OpenStreetMap fallback. There are no Google Maps keys, and that is a deliberate choice, not a to-do.
 - **Over-the-air updates:** `expo-updates` (`src/lib/updates.tsx`). The app checks on open and on foreground, shows a "new version ready · Restart" bar, and has a **Profile → App version → Check for updates** row. Publish with `npm run update -- "message"`. Install and update guide: `docs/INSTALL-IOS.md`.
 
@@ -35,7 +37,7 @@ The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), whic
 | Service | Used for | Settings |
 |---|---|---|
 | Supabase (free plan) | Postgres, Auth, Storage, Realtime, Edge Functions, pg_cron | URL and keys in `.env`; function secrets set with `npx supabase secrets set` |
-| Stripe (sandbox) | Checkout, holds, coin packs, Billing meter | keys in `.env` and Supabase secrets; webhook → `stripe_webhook` |
+| Stripe (sandbox) | Checkout, holds, coin packs, Teams subscription + metered price + meter + invoice preview | keys in `.env` and Supabase secrets; webhook → `stripe_webhook` |
 | Gemini, Groq | trip planning, re-planning, bag photo checks | Supabase secrets |
 | Expo (expo.dev) | over-the-air updates, optional cloud builds and TestFlight submits | `app.json` (`updates`, `runtimeVersion`), `eas.json`; public `EXPO_PUBLIC_*` values copied by `npm run update:env` |
 
@@ -49,7 +51,8 @@ npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions
 npm run demo:reset             # rebuild the owner's demo data
-npm run update -- "message"    # publish an over-the-air update
+npm run stripe:setup           # Teams: meter, product, metered price, webhook events (test mode, idempotent)
+npm run teams:check            # Teams: 2 bags × 6 h → meter → US$6.00 upcoming invoice (test mode)
 npx supabase db push --remote  # apply new migrations (project owner runs this)
 npx supabase functions deploy --use-api   # deploy Edge Functions (project owner runs this)
 ```

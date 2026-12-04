@@ -5,6 +5,7 @@ import { handler, HttpError, must, rateLimit, z } from '../_shared/http.ts';
 import { addEvent, getMarket, transition } from '../_shared/booking.ts';
 import { ensureCustomer, idem, returnPageUrl, safeAppReturn, stripe } from '../_shared/stripe.ts';
 import { coinsFor, holdAmount } from '../_shared/logic/pricing.ts';
+import { assertTeamCanBill, estimateBagHours, memberTeam } from '../_shared/teams.ts';
 
 const Place = z.object({ name: z.string().max(120), lat: z.number(), lng: z.number() });
 
@@ -16,6 +17,7 @@ const shape = {
   relaxed: z.boolean().optional(),
   return_base: z.string().max(300),
   use_coins: z.boolean().optional(),
+  bill_team: z.boolean().optional(), // Halt for Teams: the company's subscription is the payment guarantee
   plan: z
     .object({
       departure: Place.nullable().optional(),
@@ -47,6 +49,13 @@ Deno.serve(
     const returnBase = safeAppReturn(body.return_base);
     const page = returnPageUrl();
 
+    // Team billing, coins and card are mutually exclusive. Check the team before reserving any slots.
+    const team = body.bill_team ? await memberTeam(db, user.id) : null;
+    if (body.bill_team) {
+      if (!team) throw new HttpError(409, 'team_not_active', 'You are not in a company account. Pay by card instead.');
+      await assertTeamCanBill(db, team, estimateBagHours(body.bags, drop, collect));
+    }
+
     const { data: booking, error } = await db.rpc('reserve_booking', {
       p_traveller: user.id,
       p_spot: body.spot_id,
@@ -66,6 +75,14 @@ Deno.serve(
       throw new HttpError(409, m2?.[1] ?? 'reserve_failed', 'This spot just filled up or changed. Please pick another.');
     }
     const b = booking as any;
+
+    if (team) {
+      // No card hold: confirm the slots now; the bags are billed to the company's meter at release.
+      await db.from('bookings').update({ billed_to_team_id: team.id, expires_at: null }).eq('id', b.id);
+      await transition(db, b.id, 'reserved');
+      await addEvent(db, b.id, 'paid', user.id, { team: team.name });
+      return { booking_id: b.id, booking_code: b.booking_code, url: null, paid_with: 'team', team: team.name, hold: 0, currency: m.currency };
+    }
 
     if (body.use_coins) {
       const need = coinsFor(hold, m.coin_value || 100);

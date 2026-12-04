@@ -188,6 +188,43 @@ export function bagPrice(m: MarketPricing, checkedInAt: string, releasedAt: numb
 }
 
 /**
+ * Halt for Teams: nothing is captured. Each released bag sends one meter event to the company's Stripe
+ * Customer (value = that bag's hours, identifier = the bag ID, so a retried release never counts twice).
+ * The host's share goes to the ledger as for any other booking.
+ */
+async function settleTeamBooking(
+  db: SupabaseClient, b: any, m: Market, bags: any[], total: number, hoursOf: (g: any) => number, actorId: string | null,
+) {
+  const { data: team } = await db.from('teams').select('name, stripe_customer_id').eq('id', b.billed_to_team_id).maybeSingle();
+  let teamBagHours = 0;
+  let sent = 0;
+  for (const g of bags) {
+    const h = hoursOf(g);
+    teamBagHours += h;
+    const r = await recordBagHours(team?.stripe_customer_id ?? null, h, `halt:bag:${g.id}`);
+    if (r.ok) sent++;
+  }
+  const split = revenueSplit(m, total, b.bag_count);
+  const availableAt = b.flagged ? null : new Date(Date.now() + 24 * 3_600_000).toISOString();
+  const { count } = await db.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('booking_id', b.id);
+  if (!count) {
+    await db.from('ledger_entries').insert([
+      { booking_id: b.id, host_id: b.spots.owner_id, party: 'host', amount: split.host, currency: b.currency, status: 'on_hold', available_at: availableAt },
+      { booking_id: b.id, party: 'platform', amount: split.platform, currency: b.currency, status: 'on_hold', available_at: availableAt },
+    ]);
+  }
+  const now = new Date().toISOString();
+  if (b.status !== 'released') await transition(db, b.id, 'released');
+  await db.from('bookings').update({ final_amount: total, credits_used: 0, released_at: now, team_bag_hours: teamBagHours }).eq('id', b.id);
+  await addEvent(db, b.id, 'team_billed', actorId, { team: team?.name ?? null, bag_hours: teamBagHours, meter_events: sent });
+  return {
+    total, from_credits: 0, coins_used: 0, coins_earned: 0, from_card: 0, captured: 0, hold: 0,
+    host_earned: split.host, tax: split.tax, tax_rate: m.tax_rate, tax_label: m.tax_label, currency: b.currency,
+    raised_to_minimum: false, payment_failed: false, team: team?.name ?? null, team_bag_hours: teamBagHours,
+  };
+}
+
+/**
  * Runs after the last bag is released: credits first, then capture the remainder on the hold,
  * charge anything above the hold off-session, write the ledger and the meter event.
  * Never throws for payment failures: the bags are already released.
@@ -195,12 +232,12 @@ export function bagPrice(m: MarketPricing, checkedInAt: string, releasedAt: numb
 export async function settleBooking(db: SupabaseClient, bookingId: string, actorId: string | null) {
   const b = must(await db.from('bookings').select('*, spots!bookings_spot_id_fkey(owner_id)').eq('id', bookingId).single()) as any;
   const m = await getMarket(db, b.market_code);
-  const bags = must(await db.from('bags').select('amount, checked_in_at, released_at').eq('booking_id', bookingId)) as any[];
+  const bags = must(await db.from('bags').select('id, amount, checked_in_at, released_at').eq('booking_id', bookingId)) as any[];
   const total = bags.reduce((a, g) => a + (g.amount ?? 0), 0);
-  const bagHours = bags.reduce(
-    (a, g) => a + Math.max(1, Math.ceil((Date.parse(g.released_at ?? new Date().toISOString()) - Date.parse(g.checked_in_at)) / 3_600_000)),
-    0,
-  );
+  const hoursOf = (g: any) => Math.max(1, Math.ceil((Date.parse(g.released_at ?? new Date().toISOString()) - Date.parse(g.checked_in_at)) / 3_600_000));
+  const bagHours = bags.reduce((a, g) => a + hoursOf(g), 0);
+
+  if (b.billed_to_team_id) return settleTeamBooking(db, b, m, bags, total, hoursOf, actorId);
 
   // Halt Coins, only when the traveller chose to pay with them: held coins first, then the wallet.
   const cv = m.coin_value || 100;

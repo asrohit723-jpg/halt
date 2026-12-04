@@ -13,7 +13,7 @@ import { updateProfile, useAuth, useProfile } from '@/lib/auth';
 import { confirmAsync } from '@/lib/confirm';
 import { switchMode } from '@/lib/mode';
 import { usePreview } from '@/lib/preview';
-import { useWallet } from '@/lib/queries';
+import { useTeam, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
@@ -26,6 +26,7 @@ export default function Profile() {
   const { session } = useAuth();
   const profile = useProfile();
   const wallet = useWallet();
+  const team = useTeam();
   const qc = useQueryClient();
   const { setLanguage, setDisplayCurrency } = useApp();
   const [err, setErr] = useState<string | null>(null);
@@ -108,6 +109,14 @@ export default function Profile() {
         <Text style={[type.h2, { marginTop: space.lg, marginBottom: space.sm }]}>{t('profile.settings')}</Text>
         <ListRow icon="language-outline" title={t('profile.language')} subtitle={LANGUAGES.find((l) => l.code === lang)?.label} onPress={() => setPicker('lang')} />
         <ListRow icon="cash-outline" title={t('profile.currency')} subtitle={cur ?? '—'} onPress={() => setPicker('cur')} />
+
+        <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('teams.title')}</Text>
+        <ListRow
+          icon="briefcase-outline"
+          title={team.data ? team.data.name : t('teams.profileRow')}
+          subtitle={team.data ? t(`teams.status_${team.data.status}`) : t('teams.profileSub')}
+          onPress={() => router.push('/teams')}
+        />
 
         <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('profile.hostingTitle')}</Text>
         <ListRow icon="storefront-outline" title={t('profile.switchToHost')} subtitle={t('profile.hostingSub')} onPress={() => switchMode(uid, 'host')} />

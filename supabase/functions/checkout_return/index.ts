@@ -11,7 +11,8 @@ Deno.serve((req) => {
   const u = new URL(req.url);
   const app = u.searchParams.get('app') ?? '';
   const booking = u.searchParams.get('booking') ?? '';
-  const credits = u.searchParams.get('credits') === '1';
+  // Coin packs and Teams subscriptions return to their own screen (the app passes that screen as `app`).
+  const credits = u.searchParams.get('credits') === '1' || u.searchParams.get('team') === '1';
   if (!allowed(app) || (!credits && !UUID.test(booking))) {
     return new Response('Done. You can go back to the Halt app.', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }

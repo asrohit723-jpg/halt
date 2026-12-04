@@ -17,6 +17,8 @@ export default function Timeline({ events, tz }: { events: { id: string; type: s
         if (e.type === 'bag_linked') extra = t('booking.bagStored', { n: e.detail?.position, tag: e.detail?.tag, desc: e.detail?.description ?? '—' });
         if (e.type === 'bag_released') extra = `${e.detail?.tag ?? ''} ${e.detail?.ai?.note ? `· ${e.detail.ai.note}` : ''}`;
         if (e.type === 'paid' && e.detail?.coins) extra = t('wallet.coins', { count: e.detail.coins });
+        if (e.type === 'paid' && e.detail?.team) extra = e.detail.team;
+        if (e.type === 'team_billed') extra = t('teams.hoursShort', { h: e.detail?.bag_hours ?? 0 });
         if (e.type === 'coins_refunded') extra = t('wallet.coins', { count: e.detail?.coins ?? 0 });
         if (e.type === 'host_wait') extra = e.detail?.reply === 'wait' ? t('booking.hostWaits', { time: dateTime(e.detail.until, tz) }) : t('booking.hostCantWait');
         return (
@@ -26,7 +28,7 @@ export default function Timeline({ events, tz }: { events: { id: string; type: s
               {i < shown.length - 1 ? <View style={{ width: 2, flex: 1, backgroundColor: colors.border }} /> : null}
             </View>
             <View style={{ flex: 1, paddingBottom: space.sm }}>
-              <Body style={{ fontWeight: '600' }}>{e.type === 'bag_linked' ? extra : t(e.type === 'paid' && e.detail?.coins ? 'timeline.paidCoins' : `timeline.${e.type}`, { defaultValue: e.type })}</Body>
+              <Body style={{ fontWeight: '600' }}>{e.type === 'bag_linked' ? extra : t(e.type === 'paid' && e.detail?.coins ? 'timeline.paidCoins' : e.type === 'paid' && e.detail?.team ? 'timeline.paidTeam' : `timeline.${e.type}`, { defaultValue: e.type })}</Body>
               {e.type !== 'bag_linked' && extra ? <Small>{extra}</Small> : null}
               <Small>{dateTime(e.created_at, tz)}</Small>
             </View>

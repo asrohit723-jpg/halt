@@ -54,6 +54,7 @@ export default function BookingScreen() {
   const qr = useOfflineQr(id, !!b && [...BEFORE, ...STORED].includes(b.status));
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
+  const [teamNote, setTeamNote] = useState<string | null>(null); // a company-billed extension the team can't cover
   const [note, setNote] = useState<string | null>(null);
   const [extendOpen, setExtendOpen] = useState(false);
   const [collectorOpen, setCollectorOpen] = useState(false);
@@ -112,13 +113,16 @@ export default function BookingScreen() {
   async function act(name: string, body: Record<string, unknown>, done?: (r: any) => void) {
     setBusy(name);
     setErr(null);
+    setTeamNote(null);
     try {
       const r = await callFn(name, body, { requestId: reqId(`${name}:${JSON.stringify(body)}`) });
       done?.(r);
       await Promise.all([q.refetch(), extras.refetch()]);
       qc.invalidateQueries({ queryKey: ['bookings'] });
-    } catch (e) {
-      setErr(e);
+    } catch (e: any) {
+      // Team bookings are never switched to card silently: explain and leave the booking as it is.
+      if (name === 'extend_booking' && (e?.code === 'team_cap' || e?.code === 'team_not_active')) setTeamNote(e.message ?? '');
+      else setErr(e);
       delete rid.current[`${name}:${JSON.stringify(body)}`];
     } finally {
       setBusy(null);
@@ -179,6 +183,7 @@ export default function BookingScreen() {
         {b.status === 'pending_payment' ? <ProgressLine text={t('booking.returnPolling')} /> : null}
         {note ? <Banner text={note} tone="success" /> : null}
         {err ? <ErrorState error={err} /> : null}
+        {teamNote != null ? <Banner tone="warning" icon="briefcase-outline" text={`${teamNote} ${t('teams.extendCardOnly')}`.trim()} /> : null}
         {b.host_wait_reply === 'wait' && b.host_wait_until ? <Banner tone="success" text={t('booking.hostWaits', { time: time(b.host_wait_until, tz) })} /> : null}
         {b.host_wait_reply === 'cant_wait' ? <Banner tone="danger" text={t('booking.hostCantWait')} /> : null}
         {b.status === 'reserved' && b.host_response === 'none' ? <Banner tone="warning" icon="hourglass-outline" text={t('booking.notConfirmed')} /> : null}
@@ -290,6 +295,11 @@ export default function BookingScreen() {
               <>
                 <Text style={[type.h3, { marginBottom: space.md }]}>{t('teams.receiptBilled', { name: teamName })}</Text>
                 {b.team_bag_hours != null ? <KV k={t('teams.receiptHours')} v={t('teams.hoursShort', { h: Number(b.team_bag_hours) })} /> : null}
+                {b.flag_reason === 'team_canceled' ? (
+                  <Banner tone="warning" icon="briefcase-outline" text={t('teams.unbilled')} />
+                ) : (b.bags ?? []).some((g) => g.released_at && !g.meter_sent_at) ? (
+                  <Banner tone="info" icon="time-outline" text={t('teams.billingPending')} />
+                ) : null}
               </>
             ) : (
               <Text style={[type.h3, { marginBottom: space.md }]}>{t('booking.released', { paid: money(b.final_amount, b.currency), hold: money(b.hold_amount, b.currency) })}</Text>

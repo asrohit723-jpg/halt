@@ -77,7 +77,7 @@ export function useWallet() {
 }
 
 export const BOOKING_SELECT =
-  '*, spots!bookings_spot_id_fkey(id, name, type, timezone, lat_approx, lng_approx, landmark, offer_text, is_24h, owner_id, market_code), bags(id, position, tag_code, description, checked_in_at, released_at, amount, ai_check)';
+  '*, spots!bookings_spot_id_fkey(id, name, type, timezone, lat_approx, lng_approx, landmark, offer_text, is_24h, owner_id, market_code), bags(id, position, tag_code, description, checked_in_at, released_at, amount, ai_check, meter_sent_at)';
 
 export interface Booking {
   id: string;
@@ -140,6 +140,7 @@ export interface Booking {
     released_at: string | null;
     amount: number | null;
     ai_check: any;
+    meter_sent_at?: string | null; // Halt for Teams: set once the bag reached the company's Stripe meter
   }[];
 }
 

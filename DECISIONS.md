@@ -68,3 +68,12 @@ Choices made where the PRD left room, in build order. Each one keeps the demo sc
 - **Map tiles:** OpenStreetMap standard tiles with attribution (CARTO basemaps now require an API key).
 - **Mode toggle** is a two-option segmented control on the results screen ("Near Marina beach" / "Near Chennai Airport") instead of a text link; the plan chips moved behind a search-summary pill in the results header.
 - **Preview mode** (sample data, no network) is offered only when Supabase is not configured, so the UI can be reviewed before keys exist. It is clearly labelled on every main screen and never available in a connected build.
+
+## Halt for Teams: billing safeguards
+
+- **Extensions respect the team cap:** extending a team booking checks the company's monthly bag-hour cap and active status. If it fails, the traveller is told to pay by card; the booking is never switched to card silently.
+- **Cancelled teams are not metered:** a release for a cancelled team sends no meter events. It writes `team_unbilled` and flags the booking `team_canceled` (host share on hold) for follow-up. `past_due` teams are still metered, because Stripe retries the invoice.
+- **Failed meter events are retried:**
+  - `bags.meter_sent_at` records each bag that reached Stripe.
+  - The scheduler resends unsent bags of released team bookings from the last 7 days, with the same `halt:bag:<bag id>` identifier.
+  - The receipt shows "Billing to company pending" until every bag is sent.

@@ -106,7 +106,10 @@ export async function recordBagHours(customerId: string | null, bagHours: number
     });
     return { ok: true };
   } catch (e) {
-    console.warn('meter event failed', (e as Error).message);
+    const msg = (e as Error).message;
+    // Stripe refuses a second event with the same identifier: that usage is already counted.
+    if (/already exists with identifier/i.test(msg)) return { ok: true, duplicate: true };
+    console.warn('meter event failed', msg);
     return { ok: false };
   }
 }

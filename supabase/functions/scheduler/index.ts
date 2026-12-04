@@ -2,7 +2,7 @@
 // throttled to once a minute, so the checks still run when pg_cron is unavailable.
 import { corsHeaders, json } from '../_shared/http.ts';
 import { serviceClient } from '../_shared/db.ts';
-import { addEvent, cancelHold, getMarket, transition } from '../_shared/booking.ts';
+import { addEvent, cancelHold, getMarket, meterTeamBag, transition } from '../_shared/booking.ts';
 import { BUCKET } from '../_shared/photos.ts';
 
 // Supabase Edge Runtime global: keeps the worker alive until the promise settles.
@@ -130,6 +130,31 @@ async function run() {
   await db.from('request_log').delete().lt('expires_at', iso(now));
   await db.from('plan_cache').delete().lt('expires_at', iso(now));
   await db.from('rate_events').delete().lt('created_at', iso(now - 86_400_000));
+
+  // 11. Halt for Teams: resend meter events that failed at release (released team bookings in the last
+  //     7 days, bags with meter_sent_at null). Same identifier halt:bag:<bag id>, so Stripe never counts
+  //     a bag twice. Cancelled teams are not metered (those bookings are flagged 'team_canceled').
+  const { data: teamDone } = await db
+    .from('bookings')
+    .select('id, billed_to_team_id, flag_reason')
+    .not('billed_to_team_id', 'is', null)
+    .eq('status', 'released')
+    .gte('released_at', iso(now - 7 * 86_400_000));
+  let resent = 0;
+  const teams = new Map<string, { status: string; stripe_customer_id: string | null } | null>();
+  for (const b of teamDone ?? []) {
+    if (b.flag_reason === 'team_canceled') continue;
+    const { data: pendingBags } = await db.from('bags').select('id, checked_in_at, released_at').eq('booking_id', b.id).is('meter_sent_at', null).not('released_at', 'is', null);
+    if (!pendingBags?.length) continue;
+    if (!teams.has(b.billed_to_team_id)) {
+      const { data: t } = await db.from('teams').select('status, stripe_customer_id').eq('id', b.billed_to_team_id).maybeSingle();
+      teams.set(b.billed_to_team_id, t ?? null);
+    }
+    const team = teams.get(b.billed_to_team_id);
+    if (!team || team.status === 'canceled') continue;
+    for (const g of pendingBags) if (await meterTeamBag(db, team.stripe_customer_id, g)) resent++;
+  }
+  out.team_meter_resent = resent;
   return out;
 }
 

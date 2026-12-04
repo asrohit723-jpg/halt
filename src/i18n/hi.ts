@@ -66,6 +66,9 @@ const hi: DeepPartial<Dict> = {
     later: "बाद में",
   },
   teams: {
+    extendCardOnly: "यह बुकिंग आपकी कंपनी को बिल होती है, इसलिए इसे कंपनी खाते की सीमा में ही बढ़ाया जा सकता है। ज़्यादा देर के लिए बैग लें और कार्ड से भुगतान करके फिर से बुक करें।",
+    billingPending: "कंपनी को बिलिंग बाकी है। Halt अपने आप फिर कोशिश करेगा।",
+    unbilled: "बिल नहीं हुआ: कंपनी खाता बंद हो गया। Halt टीम संपर्क करेगी।",
     title: "Halt for Teams",
     profileRow: "Halt for Teams",
     profileSub: "यात्रा करने वाले कर्मचारियों के लिए कंपनी बिलिंग",
@@ -515,6 +518,7 @@ const hi: DeepPartial<Dict> = {
     empty: 'अभी कोई कमाई नहीं।',
   },
   timeline: {
+    team_unbilled: "बिल नहीं हुआ: कंपनी खाता बंद",
     paidTeam: "आपकी कंपनी को बिल किया गया",
     team_billed: "कंपनी के बिल में भेजा गया",
     paidCoins: "Halt कॉइन से भुगतान",

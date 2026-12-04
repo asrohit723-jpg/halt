@@ -259,3 +259,24 @@ describe('stripe webhook ordering', () => {
     expect(onHoldAuthorised('pending_payment', 'succeeded')).toBe('ignore');
   });
 });
+
+import { estimateBagHours, extensionExtraBagHours } from '../supabase/functions/_shared/logic/teams.ts';
+
+describe('Halt for Teams: bag-hours of an extension', () => {
+  const H = 3_600_000;
+  const drop = Date.parse('2026-12-05T10:00:00Z');
+  it('counts bags × whole hours, any part of an hour as an hour, at least 1', () => {
+    expect(estimateBagHours(2, drop, drop + 6 * H)).toBe(12);
+    expect(estimateBagHours(2, drop, drop + 6 * H + 60_000)).toBe(14);
+    expect(estimateBagHours(3, drop, drop + 10 * 60_000)).toBe(3);
+  });
+  it('adds only the new hours for the bags still stored', () => {
+    expect(extensionExtraBagHours(2, drop, drop + 6 * H, drop + 9 * H)).toBe(6); // 18 - 12
+    expect(extensionExtraBagHours(1, drop, drop + 6 * H, drop + 6 * H + 30 * 60_000)).toBe(1); // 7 - 6
+    expect(extensionExtraBagHours(2, drop, drop + 5.5 * H, drop + 6 * H)).toBe(0); // same whole hour
+  });
+  it('is never negative and is zero with no bags left', () => {
+    expect(extensionExtraBagHours(2, drop, drop + 6 * H, drop + 4 * H)).toBe(0);
+    expect(extensionExtraBagHours(0, drop, drop + 6 * H, drop + 12 * H)).toBe(0);
+  });
+});

@@ -187,25 +187,43 @@ export function bagPrice(m: MarketPricing, checkedInAt: string, releasedAt: numb
   return priceForBag(m, releasedAt - Date.parse(checkedInAt));
 }
 
+/** Whole hours one bag was stored (any part of an hour counts, minimum 1): what the meter is sent. */
+export function bagHoursOf(g: { checked_in_at: string; released_at?: string | null }): number {
+  return Math.max(1, Math.ceil((Date.parse(g.released_at ?? new Date().toISOString()) - Date.parse(g.checked_in_at)) / 3_600_000));
+}
+
+/**
+ * Sends one bag's meter event to the company's Stripe Customer (identifier = the bag ID, so retries
+ * never count twice) and records meter_sent_at. Used at release and by the scheduler's retry job.
+ */
+export async function meterTeamBag(db: SupabaseClient, customerId: string | null, bag: { id: string; checked_in_at: string; released_at?: string | null }) {
+  const r = await recordBagHours(customerId, bagHoursOf(bag), `halt:bag:${bag.id}`);
+  if (r.ok) await db.from('bags').update({ meter_sent_at: new Date().toISOString() }).eq('id', bag.id);
+  return r.ok;
+}
+
 /**
  * Halt for Teams: nothing is captured. Each released bag sends one meter event to the company's Stripe
- * Customer (value = that bag's hours, identifier = the bag ID, so a retried release never counts twice).
+ * Customer (value = that bag's hours, identifier = the bag ID). Bags whose event fails keep
+ * meter_sent_at = null and the scheduler resends them. A cancelled team is not metered: the booking
+ * is flagged 'team_canceled' (host share stays on hold) and a 'team_unbilled' event is written so the
+ * Halt team can follow up. A 'past_due' team is still metered, because Stripe retries the invoice.
  * The host's share goes to the ledger as for any other booking.
  */
 async function settleTeamBooking(
   db: SupabaseClient, b: any, m: Market, bags: any[], total: number, hoursOf: (g: any) => number, actorId: string | null,
 ) {
-  const { data: team } = await db.from('teams').select('name, stripe_customer_id').eq('id', b.billed_to_team_id).maybeSingle();
+  const { data: team } = await db.from('teams').select('name, status, stripe_customer_id').eq('id', b.billed_to_team_id).maybeSingle();
+  const canceled = !team || team.status === 'canceled';
   let teamBagHours = 0;
   let sent = 0;
   for (const g of bags) {
-    const h = hoursOf(g);
-    teamBagHours += h;
-    const r = await recordBagHours(team?.stripe_customer_id ?? null, h, `halt:bag:${g.id}`);
-    if (r.ok) sent++;
+    teamBagHours += hoursOf(g);
+    if (canceled || g.meter_sent_at) continue;
+    if (await meterTeamBag(db, team?.stripe_customer_id ?? null, g)) sent++;
   }
   const split = revenueSplit(m, total, b.bag_count);
-  const availableAt = b.flagged ? null : new Date(Date.now() + 24 * 3_600_000).toISOString();
+  const availableAt = b.flagged || canceled ? null : new Date(Date.now() + 24 * 3_600_000).toISOString();
   const { count } = await db.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('booking_id', b.id);
   if (!count) {
     await db.from('ledger_entries').insert([
@@ -215,12 +233,20 @@ async function settleTeamBooking(
   }
   const now = new Date().toISOString();
   if (b.status !== 'released') await transition(db, b.id, 'released');
-  await db.from('bookings').update({ final_amount: total, credits_used: 0, released_at: now, team_bag_hours: teamBagHours }).eq('id', b.id);
-  await addEvent(db, b.id, 'team_billed', actorId, { team: team?.name ?? null, bag_hours: teamBagHours, meter_events: sent });
+  await db
+    .from('bookings')
+    .update({
+      final_amount: total, credits_used: 0, released_at: now, team_bag_hours: teamBagHours,
+      ...(canceled ? { flagged: true, flag_reason: 'team_canceled', flag_clears_at: null } : {}),
+    })
+    .eq('id', b.id);
+  if (canceled) await addEvent(db, b.id, 'team_unbilled', actorId, { team: team?.name ?? null, bag_hours: teamBagHours, reason: 'team_canceled' });
+  else await addEvent(db, b.id, 'team_billed', actorId, { team: team?.name ?? null, bag_hours: teamBagHours, meter_events: sent, pending: bags.length - sent });
   return {
     total, from_credits: 0, coins_used: 0, coins_earned: 0, from_card: 0, captured: 0, hold: 0,
     host_earned: split.host, tax: split.tax, tax_rate: m.tax_rate, tax_label: m.tax_label, currency: b.currency,
     raised_to_minimum: false, payment_failed: false, team: team?.name ?? null, team_bag_hours: teamBagHours,
+    team_unbilled: canceled, meter_pending: canceled ? 0 : bags.length - sent,
   };
 }
 
@@ -232,9 +258,9 @@ async function settleTeamBooking(
 export async function settleBooking(db: SupabaseClient, bookingId: string, actorId: string | null) {
   const b = must(await db.from('bookings').select('*, spots!bookings_spot_id_fkey(owner_id)').eq('id', bookingId).single()) as any;
   const m = await getMarket(db, b.market_code);
-  const bags = must(await db.from('bags').select('id, amount, checked_in_at, released_at').eq('booking_id', bookingId)) as any[];
+  const bags = must(await db.from('bags').select('id, amount, checked_in_at, released_at, meter_sent_at').eq('booking_id', bookingId)) as any[];
   const total = bags.reduce((a, g) => a + (g.amount ?? 0), 0);
-  const hoursOf = (g: any) => Math.max(1, Math.ceil((Date.parse(g.released_at ?? new Date().toISOString()) - Date.parse(g.checked_in_at)) / 3_600_000));
+  const hoursOf = bagHoursOf;
   const bagHours = bags.reduce((a, g) => a + hoursOf(g), 0);
 
   if (b.billed_to_team_id) return settleTeamBooking(db, b, m, bags, total, hoursOf, actorId);

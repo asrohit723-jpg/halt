@@ -67,6 +67,13 @@ npx supabase functions deploy --use-api   # deploy Edge Functions (project owner
 
 Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the project owner in their own terminal, not by an agent.
 
+## Deploying changes
+
+- **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest is `20261204000010_meter_retry.sql` (`bags.meter_sent_at`).
+- **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest changes are to `extend_booking`, `release_bag` and `scheduler`, via `_shared/booking.ts`, `_shared/teams.ts` and `_shared/stripe.ts`.
+- **App code only:** `npm run update:android -- "message"` (over the air). Native changes need a new APK (`npm run android:apk`).
+- The project owner runs the first two in their own terminal.
+
 ## Open items
 
 1. **Tonight:** the owner's iPhone has a Release build installed with a free Apple ID (`npm run ios:device`, `docs/INSTALL-IOS.md` A; app ID `com.haltconcierge.app`). Re-run it after code changes and every 7 days. Test camera scanning on the real phone. The owner chose **not** to use an Expo account, so Expo Go and over-the-air updates are not set up. Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).

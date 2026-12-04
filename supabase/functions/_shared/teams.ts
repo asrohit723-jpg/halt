@@ -2,6 +2,9 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import { HttpError } from './http.ts';
+import { estimateBagHours } from './logic/teams.ts';
+
+export { estimateBagHours, extensionExtraBagHours } from './logic/teams.ts';
 
 export interface Team {
   id: string;
@@ -20,6 +23,12 @@ export async function memberTeam(db: SupabaseClient, userId: string): Promise<Te
   if (!m) return null;
   const { data: t } = await db.from('teams').select('*').eq('id', m.team_id).maybeSingle();
   return (t as Team) ?? null;
+}
+
+/** A team by ID (for bookings already billed to it). */
+export async function getTeam(db: SupabaseClient, teamId: string): Promise<Team | null> {
+  const { data } = await db.from('teams').select('*').eq('id', teamId).maybeSingle();
+  return (data as Team) ?? null;
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I, O, 0, 1
@@ -52,10 +61,6 @@ export async function teamOpenEstimate(db: SupabaseClient, teamId: string): Prom
   return (data ?? []).reduce((a: number, r: any) => a + estimateBagHours(r.bag_count, Date.parse(r.drop_at), Date.parse(r.collect_by)), 0);
 }
 
-/** Bags × whole hours of the booking window (any part of an hour counts as an hour). */
-export function estimateBagHours(bags: number, dropMs: number, collectMs: number): number {
-  return bags * Math.max(1, Math.ceil((collectMs - dropMs) / 3_600_000));
-}
 
 /** Throws unless this team can be billed for another `extra` bag-hours this month. */
 export async function assertTeamCanBill(db: SupabaseClient, team: Team, extra: number) {

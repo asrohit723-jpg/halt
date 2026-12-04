@@ -62,6 +62,9 @@ const en = {
     later: "Later",
   },
   teams: {
+    extendCardOnly: "This booking is billed to your company, so it can only be extended within the company account. To stay longer, collect your bags and book again paying by card.",
+    billingPending: "Billing to company pending. Halt retries automatically.",
+    unbilled: "Not billed: the company account was closed. The Halt team will follow up.",
     title: "Halt for Teams",
     profileRow: "Halt for Teams",
     profileSub: "Company billing for staff who travel",
@@ -511,6 +514,7 @@ const en = {
     empty: 'No earnings yet.',
   },
   timeline: {
+    team_unbilled: "Not billed: company account closed",
     paidTeam: "Billed to your company",
     team_billed: "Sent to the company invoice",
     paidCoins: "Paid with Halt Coins",

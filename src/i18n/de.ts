@@ -66,6 +66,9 @@ const de: DeepPartial<Dict> = {
     later: "Später",
   },
   teams: {
+    extendCardOnly: "Diese Buchung wird über deine Firma abgerechnet und lässt sich nur im Rahmen des Firmenkontos verlängern. Für länger: Gepäck abholen und neu buchen, mit Karte bezahlt.",
+    billingPending: "Abrechnung an die Firma ausstehend. Halt versucht es automatisch erneut.",
+    unbilled: "Nicht abgerechnet: Das Firmenkonto wurde geschlossen. Das Halt-Team meldet sich.",
     title: "Halt for Teams",
     profileRow: "Halt for Teams",
     profileSub: "Firmenabrechnung für reisende Mitarbeitende",
@@ -515,6 +518,7 @@ const de: DeepPartial<Dict> = {
     empty: 'Noch keine Einnahmen.',
   },
   timeline: {
+    team_unbilled: "Nicht abgerechnet: Firmenkonto geschlossen",
     paidTeam: "Über deine Firma abgerechnet",
     team_billed: "An die Firmenrechnung gesendet",
     paidCoins: "Mit Halt Coins bezahlt",

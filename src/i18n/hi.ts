@@ -873,6 +873,8 @@ const hi: DeepPartial<Dict> = {
     accept: 'स्वीकार करें',
     accepted: 'स्वीकार किया। मेहमान को बता दिया गया है।',
     notFound: 'यह बुकिंग नहीं मिली।',
+    freeShort: "{{total}} में से {{free}} खाली",
+    walkInShort: "Halt पर बुक नहीं",
   },
   hostSpot: {
     midnight: 'आधी रात',
@@ -958,6 +960,8 @@ const hi: DeepPartial<Dict> = {
     goToPlace: "मेरी जगह पर जाएँ",
     opens: "खुलता है",
     closes: "बंद होता है",
+    perBag: "प्रति बैग, पहले {{hours}} घंटे",
+    noOffer: "अभी कोई ऑफ़र नहीं",
   },
   preview: {
     banner: "प्रीव्यू · नमूना डेटा",

@@ -873,6 +873,8 @@ const de: DeepPartial<Dict> = {
     accept: 'Annehmen',
     accepted: 'Angenommen. Der Gast wurde informiert.',
     notFound: 'Diese Buchung wurde nicht gefunden.',
+    freeShort: "{{free}} von {{total}} frei",
+    walkInShort: "Nicht über Halt gebucht",
   },
   hostSpot: {
     midnight: 'Mitternacht',
@@ -958,6 +960,8 @@ const de: DeepPartial<Dict> = {
     goToPlace: "Zu meinem Ort",
     opens: "Öffnet",
     closes: "Schließt",
+    perBag: "pro Gepäckstück, erste {{hours}} Std.",
+    noOffer: "Noch kein Angebot",
   },
   preview: {
     banner: "Vorschau · Beispieldaten",

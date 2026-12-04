@@ -869,6 +869,8 @@ const en = {
     accept: 'Accept',
     accepted: 'Accepted. The guest has been told.',
     notFound: "We couldn't find this booking.",
+    freeShort: "{{free}} of {{total}} free",
+    walkInShort: "Not booked on Halt",
   },
   hostSpot: {
     midnight: 'Midnight',
@@ -954,6 +956,8 @@ const en = {
     goToPlace: "Go to my place",
     opens: "Opens",
     closes: "Closes",
+    perBag: "per bag, first {{hours}} h",
+    noOffer: "No offer yet",
   },
   preview: {
     banner: "Preview · sample data",

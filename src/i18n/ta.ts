@@ -873,6 +873,8 @@ const ta: DeepPartial<Dict> = {
     accept: 'ஏற்றுக்கொள்',
     accepted: 'ஏற்கப்பட்டது. விருந்தினருக்குத் தெரிவிக்கப்பட்டது.',
     notFound: 'இந்த முன்பதிவு கிடைக்கவில்லை.',
+    freeShort: "{{total}} இல் {{free}} காலி",
+    walkInShort: "Halt-இல் பதிவு செய்யாதவை",
   },
   hostSpot: {
     midnight: 'நள்ளிரவு',
@@ -958,6 +960,8 @@ const ta: DeepPartial<Dict> = {
     goToPlace: "என் இடத்துக்குச் செல்",
     opens: "திறப்பு",
     closes: "மூடல்",
+    perBag: "ஒரு பைக்கு, முதல் {{hours}} மணி",
+    noOffer: "இன்னும் சலுகை இல்லை",
   },
   preview: {
     banner: "முன்னோட்டம் · மாதிரி தரவு",

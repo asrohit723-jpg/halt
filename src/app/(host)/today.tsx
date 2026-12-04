@@ -254,7 +254,7 @@ export default function Today() {
               [
                 ['briefcase-outline', t('host.held'), bagsHeld, false],
                 ['notifications-outline', t('host.requests'), requests.length, requests.length > 0],
-                ['grid-outline', t('host.free'), freeSlots, false],
+                ['walk-outline', t('host.arrivals'), arriving.length, false],
               ] as const
             ).map(([icon, k, v, hot]) => (
               <View
@@ -305,72 +305,38 @@ export default function Today() {
               },
               shadowSm,
             ]}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Text style={type.h2}>{t('hostToday.spaceTitle')}</Text>
-              {saving ? <Small>{t('hostToday.saving')}</Small> : null}
-            </Row>
-
-            <View style={{ gap: space.sm }}>
-              <Text
-                style={{
-                  fontSize: 20,
-                  fontWeight: '800',
-                  color: freeSlots > 0 ? colors.accent : colors.danger,
-                }}>
-                {freeSlots === 0 ? t('hostToday.slotsNone') : t(freeSlots === 1 ? 'hostToday.slotsFreeOne' : 'hostToday.slotsFree', { free: freeSlots, total: spot.capacity })}
+            <Row style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Text style={type.h3}>{t('hostToday.spaceTitle')}</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: freeSlots > 0 ? colors.text : colors.danger }}>
+                {saving ? t('hostToday.saving') : t('hostToday.freeShort', { free: freeSlots, total: spot.capacity })}
               </Text>
+            </Row>
+            <View
+              style={{
+                flexDirection: 'row',
+                height: 10,
+                borderRadius: 5,
+                overflow: 'hidden',
+                backgroundColor: colors.surfaceAlt,
+              }}>
               <View
                 style={{
-                  flexDirection: 'row',
-                  height: 10,
-                  borderRadius: 5,
-                  overflow: 'hidden',
-                  backgroundColor: colors.surfaceAlt,
-                }}>
-                <View
-                  style={{
-                    flex: Math.min(bagsHeld, spot.capacity),
-                    backgroundColor: colors.accent,
-                  }}
-                />
-                <View
-                  style={{
-                    flex: Math.min(heldOutside, Math.max(0, spot.capacity - bagsHeld)),
-                    backgroundColor: colors.faint,
-                  }}
-                />
-                <View style={{ flex: freeSlots }} />
-              </View>
-              <Row style={{ gap: space.lg, flexWrap: 'wrap' }}>
-                {(
-                  [
-                    [colors.accent, t('hostToday.legendHalt'), bagsHeld],
-                    [colors.faint, t('hostToday.legendWalkIn'), heldOutside],
-                    [colors.surfaceAlt, t('hostToday.legendFree'), freeSlots],
-                  ] as const
-                ).map(([c, label, n]) => (
-                  <Row key={label} style={{ gap: 6 }}>
-                    <View
-                      style={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: 5,
-                        backgroundColor: c,
-                      }}
-                    />
-                    <Small>
-                      {label} {n}
-                    </Small>
-                  </Row>
-                ))}
-              </Row>
+                  flex: Math.min(bagsHeld, spot.capacity),
+                  backgroundColor: colors.accent,
+                }}
+              />
+              <View
+                style={{
+                  flex: Math.min(heldOutside, Math.max(0, spot.capacity - bagsHeld)),
+                  backgroundColor: colors.faint,
+                }}
+              />
+              <View style={{ flex: freeSlots }} />
             </View>
-
             <View style={{ height: 1, backgroundColor: colors.border }} />
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
                 <Text style={type.h3}>{t('host.full')}</Text>
-                <Small>{t('host.fullHint')}</Small>
               </View>
               <Toggle
                 value={full}
@@ -381,26 +347,11 @@ export default function Today() {
                 label={t('host.full')}
               />
             </Row>
-            {full ? (
-              <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
-                <Ionicons name="lock-closed-outline" size={16} color={colors.accent} style={{ marginTop: 2 }} />
-                <Text
-                  style={{
-                    flex: 1,
-                    fontSize: 14,
-                    lineHeight: 19,
-                    color: colors.accent,
-                    fontWeight: '500',
-                  }}>
-                  {t('hostToday.fullToday')}
-                </Text>
-              </Row>
-            ) : null}
 
             <View style={{ height: 1, backgroundColor: colors.border }} />
             <Stepper
               label={t('hostToday.walkInTitle')}
-              sub={t('hostToday.walkInSub')}
+              sub={t('hostToday.walkInShort')}
               value={heldOutside}
               min={0}
               max={spot.capacity}

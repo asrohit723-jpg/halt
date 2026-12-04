@@ -30,6 +30,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "i18next": "^26.7.2",
     "leaflet": "^1.9.4",
@@ -73,7 +74,9 @@
     "policies": "node scripts/build-policies.mjs",
     "seed": "node scripts/seed.mjs",
     "tags": "node scripts/build-tag-sheet.mjs",
-    "check:functions": "sh scripts/check-functions.sh"
+    "check:functions": "sh scripts/check-functions.sh",
+    "update": "sh scripts/publish-update.sh",
+    "update:env": "sh scripts/eas-env-push.sh"
   },
   "private": true,
   "engines": {

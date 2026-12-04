@@ -1,0 +1,77 @@
+# Halt: status and handoff
+
+Read this first when you pick the project up in a new session (Claude Code on desktop, web or phone, or any other tool). Then read `AGENTS.md` for the coding rules and `README.md` for setup and the demo script. The product spec is `docs/PRD.md`.
+
+_Last updated: Fri 4 Dec 2026, afternoon IST._
+
+## Dates
+
+- **Working build due:** Fri 4 Dec 2026, 9 PM IST.
+- **Demo:** Sat 5 Dec 2026, 10 AM IST. Run `npm run demo:reset` that morning before opening the app.
+
+## What works today
+
+- **Traveller:** one-sentence trip planning (Gemini, Groq fallback, regex fallback), spot results with map, reserve and pay, live booking timeline, QR check-in, pickup code, reviews, running late / extend / move.
+- **Host:** Today list, accept or reject requests, scan QR, AI bag-photo check, release with pickup code, Earnings, My spot.
+- **Sign in / sign up:** email and password (`src/app/sign-in.tsx`). Supabase email confirmation is **off**, so a new account works immediately and no email is sent. Emailed one-time codes were tried and dropped: the built-in Supabase mailer can't send codes without custom SMTP and allows only about 2 emails an hour.
+- **Payments:** Stripe Checkout with manual capture is the main and default way to pay. Hold at booking, exact capture at pickup.
+- **Halt Coins wallet** (`src/app/credits.tsx`): reward points, with 50 on sign-up and 5% back on card stays. You can also buy packs through Stripe. Optionally pay a booking with coins (all of it if the balance covers the hold, otherwise coins first at pickup).
+- **Host earnings:** recorded in the ledger. **Real payouts to cafés (Stripe Connect) are not built.**
+- **Maps:** OpenStreetMap fallback. There are no Google Maps keys, and that is a deliberate choice, not a to-do.
+- **Over-the-air updates:** `expo-updates` (`src/lib/updates.tsx`). The app checks on open and on foreground, shows a "new version ready · Restart" bar, and has a **Profile → App version → Check for updates** row. Publish with `npm run update -- "message"`. Install and update guide: `docs/INSTALL-IOS.md`.
+
+## Demo data
+
+`npm run demo:reset` (`scripts/demo-data.mjs`, needs Node ≥ 22.13) fills **only** the account in `OWNER_EMAIL`. That value is in the git-ignored `.env`, never in the repo. The account must be created first by signing up in the app.
+
+It first removes every booking marked `is_demo`, then builds:
+- **As a traveller:** 16 trips in Chennai and London, reviews and a coin wallet.
+- **As the host of Marina Café:** about 3 months of guests, reviews and payouts. Today it has 3 bags stored and 2 arrivals coming, and no open requests.
+
+The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), which must stay. `scripts/run-eval.mjs` and `scripts/test-realtime.mjs` sign in as `anna@demo.halt.app` with `DEMO_PASSWORD`.
+
+## Services and where settings live
+
+| Service | Used for | Settings |
+|---|---|---|
+| Supabase (free plan) | Postgres, Auth, Storage, Realtime, Edge Functions, pg_cron | URL and keys in `.env`; function secrets set with `npx supabase secrets set` |
+| Stripe (sandbox) | Checkout, holds, coin packs, Billing meter | keys in `.env` and Supabase secrets; webhook → `stripe_webhook` |
+| Gemini, Groq | trip planning, re-planning, bag photo checks | Supabase secrets |
+| Expo (expo.dev) | over-the-air updates, optional cloud builds and TestFlight submits | `app.json` (`updates`, `runtimeVersion`), `eas.json`; public `EXPO_PUBLIC_*` values copied by `npm run update:env` |
+
+`.env.example` lists every variable. **Never commit `.env` or any key.** A pre-commit hook in `scripts/git-hooks` scans for secrets.
+
+## Commands
+
+```bash
+npm start                      # Metro / Expo Go
+npm run ios                    # dev build on the simulator
+npm run lint && npm run typecheck && npm test   # run all three before calling a task done
+npm run check:functions        # type-check the Edge Functions
+npm run demo:reset             # rebuild the owner's demo data
+npm run update -- "message"    # publish an over-the-air update
+npx supabase db push --remote  # apply new migrations (project owner runs this)
+npx supabase functions deploy --use-api   # deploy Edge Functions (project owner runs this)
+```
+
+Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the project owner in their own terminal, not by an agent.
+
+## Open items
+
+1. **Tonight:** install a Release build on the owner's iPhone (`docs/INSTALL-IOS.md` A), after the one-time Expo setup (`eas login`, `eas update:configure`, `npm run update:env`). Test camera scanning on the real phone. Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).
+2. **Optional:** an Android APK (`npx eas-cli@latest build -p android --profile preview`); re-run the planner eval (`EVAL_GAP_MS=20000 npm run eval`) and update the pass rate in the README.
+3. **After the demo:** Stripe Connect payouts to cafés; TestFlight for other iPhones (needs the Apple Developer Program); rotate `CRON_SECRET`; consider deleting the `anna@demo.halt.app` account once the eval no longer needs it.
+
+## Repo map
+
+```
+src/app/                 screens (expo-router): (traveller) tabs, (host) tabs, booking, reserve, sign-in, credits (wallet)
+src/components/          UI kit (ui.tsx), map, cameras, timeline
+src/lib/                 supabase client, auth, queries, api helper, updates, theme, i18n setup
+src/i18n/                en, de, hi, ta (tests check every key exists in all four)
+supabase/migrations/     schema, functions and triggers, RLS, storage, demo purge, wallet coins
+supabase/functions/      Edge Functions; shared logic in _shared/logic (pricing, hours, QR, state machine)
+scripts/                 seed, demo-data, eval, tags, update publishing, Expo env push
+tests/                   Vitest: logic, parser, i18n, database (real migrations in PGlite)
+docs/                    PRD, INSTALL-IOS, this file
+```

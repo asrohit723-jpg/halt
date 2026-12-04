@@ -76,12 +76,10 @@ Add a webhook endpoint `https://<PROJECT_REF>.supabase.co/functions/v1/stripe_we
 npx expo start            # Expo Go on a phone (use --tunnel if the Wi-Fi blocks it), or press w for web
 ```
 
-**iPhone without a paid Apple account (Release build that runs without the laptop):**
-```bash
-npx expo prebuild
-npx expo run:ios --device --configuration Release
-```
-Sign in to Xcode with a free Apple ID; on the iPhone trust the profile under Settings → General → VPN & Device Management. The install lasts 7 days.
+**Install on iPhone and iPad, and update without reinstalling:** see [docs/INSTALL-IOS.md](docs/INSTALL-IOS.md).
+- **Your own iPhone, free Apple ID:** `npx expo prebuild --platform ios --clean`, then `npx expo run:ios --device --configuration Release`. Lasts 7 days.
+- **Any iPhone or iPad:** TestFlight through `eas build` + `eas submit`. Needs the Apple Developer Program.
+- **Updates:** installed apps check for new JavaScript when they open and when they return to the foreground, then show **"A new version of Halt is ready · Restart"**. **Profile → App version → Check for updates** does it on demand. Publish with `npm run update -- "What changed"`. One-time setup: `npx eas-cli@latest login`, `npx eas-cli@latest update:configure`, `npm run update:env`. Native changes (new native packages, `app.json` permissions or icons) need a version bump and a new build.
 
 **Android APK:** `npx eas-cli@latest build -p android --profile preview`
 

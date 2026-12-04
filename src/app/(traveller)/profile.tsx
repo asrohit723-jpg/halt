@@ -17,6 +17,7 @@ import { useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
+import { appVersionLabel, checkForAppUpdate, restartApp } from '@/lib/updates';
 
 const CURRENCIES = ['INR', 'GBP', 'EUR', 'USD'];
 
@@ -29,7 +30,23 @@ export default function Profile() {
   const { setLanguage, setDisplayCurrency } = useApp();
   const [err, setErr] = useState<string | null>(null);
   const [picker, setPicker] = useState<null | 'lang' | 'cur'>(null);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const uid = session?.user.id;
+
+  async function checkUpdates() {
+    setChecking(true);
+    setUpdateMsg(null);
+    try {
+      const r = await checkForAppUpdate();
+      if (r === 'ready') return void (await restartApp());
+      setUpdateMsg(t(r === 'latest' ? 'updates.latest' : 'updates.devNote'));
+    } catch {
+      setUpdateMsg(t('updates.failed'));
+    } finally {
+      setChecking(false);
+    }
+  }
   const lang = profile.data?.language ?? i18n.language;
   const cur = profile.data?.display_currency ?? null;
 
@@ -98,6 +115,15 @@ export default function Profile() {
         <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('profile.legal')}</Text>
         <ListRow icon="document-text-outline" title={t('profile.terms')} onPress={() => router.push('/legal/terms')} />
         <ListRow icon="shield-outline" title={t('profile.privacy')} onPress={() => router.push('/legal/privacy')} />
+
+        <Text style={[type.h2, { marginTop: space.xl, marginBottom: space.sm }]}>{t('updates.title')}</Text>
+        <ListRow
+          icon="refresh-outline"
+          title={checking ? t('updates.checking') : t('updates.check')}
+          subtitle={appVersionLabel(t)}
+          onPress={checking ? undefined : checkUpdates}
+        />
+        {updateMsg ? <Banner text={updateMsg} tone="info" /> : null}
 
         {err ? <Banner text={err} tone="danger" /> : null}
         <View style={{ marginTop: space.xl }}>

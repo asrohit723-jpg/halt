@@ -1,5 +1,7 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+**Start here:** read `docs/HANDOFF.md` for what is built, what is open, the demo dates and which services are used. Installing on iPhone and over-the-air updates: `docs/INSTALL-IOS.md`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

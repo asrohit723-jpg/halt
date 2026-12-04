@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthProvider } from '@/lib/auth';
 import { NotificationsBridge } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
+import { UpdateWatcher } from '@/lib/updates';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
@@ -35,6 +36,7 @@ export default function RootLayout() {
             <Stack.Screen name="(host)" options={{ headerShown: false }} />
             <Stack.Screen name="pickup/[id]" options={{ presentation: 'modal', title: t('booking.pickupTitle') }} />
           </Stack>
+          <UpdateWatcher />
         </AuthProvider>
       </SafeAreaProvider>
     </QueryClientProvider>

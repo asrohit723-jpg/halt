@@ -234,10 +234,10 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
 }
 // A time `daysAgo` days back at a local hour (Chennai is UTC+5:30, London is UTC+0 in winter).
 const atLocal = (daysAgo, localHour, tz) => {
-  const d = new Date(now - daysAgo * DAY);
-  const offset = tz === 'Asia/Kolkata' ? 5.5 : 0;
-  d.setUTCHours(0, 0, 0, 0);
-  return d.getTime() + (localHour - offset) * HOUR;
+  const offset = (tz === 'Asia/Kolkata' ? 5.5 : 0) * HOUR;
+  const t = now - daysAgo * DAY;
+  const midnight = Math.floor((t + offset) / DAY) * DAY - offset; // that day's 00:00 in the spot's own time
+  return midnight + localHour * HOUR;
 };
 
 // ------------------------------------------------------------------ 2. owner as a traveller
@@ -364,8 +364,9 @@ const REQUESTS = [
   { s: santhome, name: 'Meera', bags: 1, in: 2, hours: 5, transport: 'train' },
 ];
 for (const r of REQUESTS) {
-  if (istHourLater(r.in + r.hours) < 7 || istHourLater(r.in) < 7) continue;
-  addBooking({ s: r.s, traveller: pick(guestPool), firstName: r.name, bags: r.bags, dropAt: now + r.in * HOUR, hours: r.hours, status: 'reserved', transport: r.transport });
+  // Early in the morning the café isn't open yet: ask for a drop-off later in the day instead.
+  const dropAt = istHourLater(r.in) < 8 ? atLocal(0, 10 + r.in, r.s.timezone) : now + r.in * HOUR;
+  addBooking({ s: r.s, traveller: pick(guestPool), firstName: r.name, bags: r.bags, dropAt, hours: r.hours, status: 'reserved', transport: r.transport });
 }
 
 // ------------------------------------------------------------------ 5. owner as a traveller today

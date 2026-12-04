@@ -5,6 +5,7 @@ import { Redirect, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import HaltLogo from '@/components/HaltLogo';
 import { Banner, Button, Field, keyboardScrollProps, Segmented } from '@/components/ui';
 import i18n, { LANGUAGES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
@@ -115,9 +116,7 @@ export default function SignIn() {
           <View pointerEvents="none" style={{ position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -40, left: -60 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="pause" size={22} color={colors.accent} />
-              </View>
+              <HaltLogo size={42} inverted />
               <Text style={{ fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>halt</Text>
             </View>
             <Pressable

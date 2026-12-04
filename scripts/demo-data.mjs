@@ -169,6 +169,7 @@ function addBooking({ s, traveller, firstName, bags, dropAt, hours, status = 're
     final_amount: released ? total : null,
     credits_used: released ? fromCoins : 0,
     coins_used: released ? coins : 0,
+    coins_earned: 0,
     created_at: iso(dropAt - 6 * HOUR),
   });
   const ev = (type, t, detail = {}, actor = null, bagId = null) =>

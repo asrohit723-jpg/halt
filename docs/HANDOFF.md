@@ -94,3 +94,11 @@ scripts/                 seed, demo-data, eval, tags, update publishing, Expo en
 tests/                   Vitest: logic, parser, i18n, database (real migrations in PGlite)
 docs/                    PRD, INSTALL-IOS, this file
 ```
+
+### Email code on sign-up (5 Dec)
+Sign-up asks for a 6-digit code emailed to the new address (`src/app/sign-in.tsx`, `CodeStep`). It needs, in the Supabase dashboard:
+1. Authentication → Emails → SMTP Settings: a custom SMTP sender (Supabase's built-in sender only mails the project's team members and about 2 emails an hour).
+2. Authentication → Sign In / Providers → Email: "Confirm email" on, Email OTP length 6.
+3. Authentication → Emails → Templates → Confirm signup: subject `Your Halt code: {{ .Token }}`, body from `supabase/templates/confirm-signup.html`.
+4. Authentication → Rate Limits: emails per hour 30 or more.
+With "Confirm email" off, sign-up signs in straight away as before.

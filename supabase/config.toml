@@ -7,8 +7,16 @@ enabled = true
 
 [auth.email]
 enabled = true
-# Off so a judge can sign up in ten seconds.
-enable_confirmations = false
+# New accounts confirm their email with a 6-digit code (the app's sign-up has a code step).
+# Hosted project: Authentication → Sign In / Providers → Email → "Confirm email" on, OTP length 6,
+# a custom SMTP sender, and the template below pasted into the "Confirm signup" email.
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.confirmation]
+subject = "Your Halt code: {{ .Token }}"
+content_path = "./supabase/templates/confirm-signup.html"
 
 # Stripe calls the webhook without a Supabase JWT; it verifies the Stripe signature instead.
 [functions.stripe_webhook]

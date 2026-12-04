@@ -102,3 +102,4 @@ Sign-up asks for a 6-digit code emailed to the new address (`src/app/sign-in.tsx
 3. Authentication → Emails → Templates → Confirm signup: subject `Your Halt code: {{ .Token }}`, body from `supabase/templates/confirm-signup.html`.
 4. Authentication → Rate Limits: emails per hour 30 or more.
 With "Confirm email" off, sign-up signs in straight away as before.
+Steps 2 and 3 are also done by `npm run auth:template` (template + 6-digit codes; `-- --check` reads them back). Changes take a few minutes to apply. Live since 5 Dec 3:40 AM IST with Gmail SMTP.

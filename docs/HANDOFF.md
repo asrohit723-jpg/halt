@@ -44,7 +44,7 @@ The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), whic
 ## Commands
 
 ```bash
-npm start                      # Metro / Expo Go
+npm run go                     # Expo Go on your iPhone via a tunnel (scan the QR)
 npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions

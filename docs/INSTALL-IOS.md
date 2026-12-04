@@ -1,5 +1,29 @@
 # Installing Halt on iPhone and iPad, and updating it without reinstalling
 
+## Quickest and free: Expo Go (what we use for testing now)
+
+iPhone can't install an app from a downloaded file the way Android installs an APK. The free way to test is **Expo Go**, Expo's app from the App Store, which runs Halt straight from this Mac.
+
+1. On the iPhone, install **Expo Go** from the App Store (once).
+2. On the Mac, start the app server with a tunnel, so the phone works on any network, even mobile data:
+   ```bash
+   npm run go
+   ```
+   The first time only, install the tunnel helper: `npm install -g @expo/ngrok@^4.1.0`. The command uses Node 22 or newer (`nvm use 22`).
+3. Scan the QR code it prints with the iPhone **Camera** app and tap the banner. Halt opens inside Expo Go. Next time, Halt is listed under **Recently opened** in Expo Go, as long as the server is running.
+
+**Updates are instant:** save a file on the Mac and the phone reloads by itself in a second or two. To reload by hand, shake the phone and tap **Reload**.
+
+**Limits:**
+- The Mac must be on with `npm run go` running.
+- The QR address changes each time the server restarts; scan the new one.
+- Push notifications are limited in Expo Go.
+- The "Check for updates" row says *development*, because Expo Go always loads the newest code anyway.
+
+---
+
+## Installing it as a real app
+
 There are two ways to put Halt on an iPhone, and one way to update it afterwards:
 
 | | **A. Your own iPhone, free Apple ID** | **B. Any iPhone or iPad, TestFlight** |

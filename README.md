@@ -73,7 +73,7 @@ Add a webhook endpoint `https://<PROJECT_REF>.supabase.co/functions/v1/stripe_we
 ### 3. Run the app
 
 ```bash
-npx expo start            # Expo Go on a phone (use --tunnel if the Wi-Fi blocks it), or press w for web
+npm run go                # Expo Go on your iPhone: scan the QR (tunnel, works on any network); see docs/INSTALL-IOS.md
 ```
 
 **Install on iPhone and iPad, and update without reinstalling:** see [docs/INSTALL-IOS.md](docs/INSTALL-IOS.md).

@@ -98,7 +98,7 @@ export default function Teams() {
           </Card>
 
           <Section title={t('teams.createTitle')}>
-            <Field label={t('teams.companyName')} value={name} onChangeText={setName} autoCapitalize="words" returnKeyType="go" onSubmitEditing={() => create(name)} testID="team-name" />
+            <Field label={t('teams.companyName')} icon="business-outline" placeholder="Acme Travel Ltd" value={name} onChangeText={setName} autoCapitalize="words" returnKeyType="go" onSubmitEditing={() => create(name)} testID="team-name" />
             <Button title={t('teams.start')} icon="card-outline" onPress={() => create(name)} loading={busy === 'create'} testID="team-start" />
             <Small style={{ marginTop: space.sm }}>{t('teams.startNote')}</Small>
           </Section>
@@ -106,6 +106,8 @@ export default function Teams() {
           <Section title={t('teams.joinTitle')}>
             <Field
               label={t('teams.inviteCode')}
+              icon="key-outline"
+              placeholder="7QK2M9XA"
               value={code}
               onChangeText={(v) => setCode(v.toUpperCase())}
               autoCapitalize="characters"

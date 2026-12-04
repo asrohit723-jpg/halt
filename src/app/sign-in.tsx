@@ -2,16 +2,16 @@ import { ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Button, Field, keyboardScrollProps, PillTabs } from '@/components/ui';
-import i18n from '@/i18n';
+import { Banner, Button, Field, keyboardScrollProps, Segmented } from '@/components/ui';
+import i18n, { LANGUAGES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/preview';
 import { useApp } from '@/lib/store';
 import { isConfigured, supabase } from '@/lib/supabase';
-import { colors, MIN_TAP, space, type } from '@/lib/theme';
+import { colors, MIN_TAP, radius, shadow, space, type } from '@/lib/theme';
 
 type Mode = 'signin' | 'signup';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -20,29 +20,46 @@ const MIN_PASSWORD = 8;
 /**
  * Email and password sign in / sign up. The project has email confirmation turned off,
  * so a new account is signed in straight away and no email is sent.
+ * Layout: a coral brand header (mark, tagline, three reasons) and a white card with the form.
  */
 export default function SignIn() {
   const { t } = useTranslation();
   const { session } = useAuth();
+  const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [name, setName] = useState('');
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lang, setLang] = useState(i18n.language);
   const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   if (session) return <Redirect href="/" />;
+
+  function switchMode(m: Mode) {
+    setMode(m);
+    setError(null);
+  }
+
+  function nextLanguage() {
+    const i = LANGUAGES.findIndex((l) => l.code === lang);
+    const next = LANGUAGES[(i + 1) % LANGUAGES.length].code;
+    i18n.changeLanguage(next);
+    useApp.getState().setLanguage(next);
+    setLang(next);
+  }
 
   async function submit() {
     Keyboard.dismiss();
     setError(null);
     if (!isConfigured) return setError(t('common.notConfigured'));
     const e = email.trim().toLowerCase();
-    if (!EMAIL.test(e)) return setError(t('auth.badEmail'));
     if (mode === 'signup' && !name.trim()) return setError(t('auth.nameNeeded'));
+    if (!EMAIL.test(e)) return setError(t('auth.badEmail'));
     if (password.length < MIN_PASSWORD) return setError(t('auth.weakPassword'));
     if (mode === 'signup' && !agree) return setError(t('auth.agreeNeeded'));
     setBusy(true);
@@ -78,131 +95,211 @@ export default function SignIn() {
     router.replace(m === 'host' ? '/(host)/today' : '/(traveller)/home');
   }
 
+  const langLabel = LANGUAGES.find((l) => l.code === lang)?.label ?? 'English';
+  const reasons: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
+    { icon: 'shield-checkmark', text: t('auth.why1') },
+    { icon: 'time', text: t('auth.why2') },
+    { icon: 'qr-code', text: t('auth.why3') },
+  ];
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
-      <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: space.lg, alignItems: 'center' }}>
-        <Text style={[type.h3, { fontSize: 16 }]}>{t('auth.loginOrSignup')}</Text>
-      </View>
-      <ScrollView contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' }} {...keyboardScrollProps}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.sm }}>
-          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="pause" size={20} color="#fff" />
-          </View>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.accent, letterSpacing: -0.5 }}>halt</Text>
-        </View>
-        <Text style={[type.title, { marginTop: space.md, marginBottom: 4 }]}>{t('auth.welcome')}</Text>
-        <Text style={[type.body, { color: colors.muted, marginBottom: space.lg }]}>{t('auth.tagline')}</Text>
-
-        {!isConfigured ? <Banner text={t('common.notConfigured')} tone="warning" /> : null}
-
-        <PillTabs<Mode>
-          items={[
-            { key: 'signin', label: t('auth.signIn') },
-            { key: 'signup', label: t('auth.signUp') },
-          ]}
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setError(null);
-          }}
-        />
-        <Text style={[type.small, { marginTop: space.sm, marginBottom: space.lg }]}>{mode === 'signin' ? t('auth.signInSub') : t('auth.signUpSub')}</Text>
-
-        {mode === 'signup' ? (
-          <Field
-            label={t('auth.name')}
-            value={name}
-            onChangeText={setName}
-            autoComplete="name"
-            textContentType="name"
-            autoCapitalize="words"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => emailRef.current?.focus()}
-            testID="name"
-          />
-        ) : null}
-        <Field
-          label={t('auth.email')}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType={mode === 'signin' ? 'username' : 'emailAddress'}
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          ref={emailRef}
-          testID="email"
-        />
-        <Field
-          label={t('auth.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-          textContentType={mode === 'signin' ? 'password' : 'newPassword'}
-          hint={mode === 'signup' ? t('auth.weakPassword') : undefined}
-          returnKeyType={mode === 'signin' ? 'go' : 'done'}
-          onSubmitEditing={mode === 'signin' ? submit : undefined}
-          ref={passwordRef}
-          testID="password"
-        />
-
-        {mode === 'signup' ? (
-          <Pressable
-            onPress={() => setAgree(!agree)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: agree }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TAP, marginBottom: space.sm }}>
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 6,
-                borderWidth: 1.5,
-                borderColor: agree ? colors.ink : colors.borderStrong,
-                backgroundColor: agree ? colors.ink : colors.bg,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              {agree ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
+    <View style={{ flex: 1, backgroundColor: colors.accent }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1 }}
+        {...keyboardScrollProps}
+        showsVerticalScrollIndicator={false}
+        style={{ backgroundColor: colors.accent }}>
+        {/* Brand header */}
+        <View style={{ paddingTop: insets.top + space.md, paddingHorizontal: space.xl, paddingBottom: space.xxxl + space.lg, overflow: 'hidden' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)', top: -80, right: -70 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -40, left: -60 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="pause" size={22} color={colors.accent} />
+              </View>
+              <Text style={{ fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>halt</Text>
             </View>
-            <Text style={{ fontSize: 14, color: colors.text, flex: 1, lineHeight: 20 }}>
-              {t('auth.agree')}{' '}
-              <Text style={{ fontWeight: '600', textDecorationLine: 'underline' }} onPress={() => router.push('/legal/terms')}>
-                {t('auth.terms')}
-              </Text>{' '}
-              {t('auth.and')}{' '}
-              <Text style={{ fontWeight: '600', textDecorationLine: 'underline' }} onPress={() => router.push('/legal/privacy')}>
-                {t('auth.privacy')}
-              </Text>
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {error ? <Banner text={error} tone="danger" /> : null}
-        <Button
-          title={mode === 'signin' ? t('auth.signIn') : t('auth.signUp')}
-          icon={mode === 'signin' ? 'log-in-outline' : 'person-add-outline'}
-          onPress={submit}
-          loading={busy}
-          testID="submit"
-          style={{ marginTop: space.md }}
-        />
-
-        {!isConfigured ? (
-          <View style={{ gap: space.md, marginTop: space.xl }}>
-            <Button variant="secondary" icon="eye-outline" title={t('preview.traveller')} onPress={() => startPreview('traveller')} testID="preview-traveller" />
-            <Button variant="secondary" icon="storefront-outline" title={t('preview.host')} onPress={() => startPreview('host')} testID="preview-host" />
-            <Text style={[type.tiny, { textAlign: 'center' }]}>{t('preview.note')}</Text>
+            <Pressable
+              onPress={nextLanguage}
+              accessibilityRole="button"
+              accessibilityLabel={t('profile.language')}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                minHeight: 36,
+                borderRadius: radius.pill,
+                backgroundColor: pressed ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.18)',
+              })}>
+              <Ionicons name="language" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{langLabel}</Text>
+            </Pressable>
           </View>
-        ) : null}
+          <Text style={{ color: '#fff', fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5, marginTop: space.xl }}>{t('auth.tagline')}</Text>
+          <View style={{ gap: 10, marginTop: space.lg, display: mode === 'signup' ? 'none' : 'flex' }}>
+            {reasons.map((r) => (
+              <View key={r.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={r.icon} size={15} color="#fff" />
+                </View>
+                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '500', flex: 1, opacity: 0.95 }}>{r.text}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Form card */}
+        <View
+          style={[
+            {
+              flexGrow: 1,
+              backgroundColor: colors.bg,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              marginTop: -space.xxl,
+              paddingHorizontal: space.xl,
+              paddingTop: space.xl,
+              paddingBottom: insets.bottom + space.xl,
+            },
+            shadow,
+          ]}>
+          <View style={{ width: '100%', maxWidth: 520, alignSelf: 'center' }}>
+            <Segmented<Mode>
+              items={[
+                { key: 'signin', label: t('auth.signIn') },
+                { key: 'signup', label: t('auth.signUp') },
+              ]}
+              value={mode}
+              onChange={switchMode}
+            />
+            <Text style={[type.title, { marginTop: space.xl }]}>{mode === 'signin' ? t('auth.welcomeBack') : t('auth.createAccount')}</Text>
+            <Text style={[type.small, { marginTop: 4, marginBottom: space.xl }]}>{mode === 'signin' ? t('auth.signInSub') : t('auth.signUpSub')}</Text>
+
+            {!isConfigured ? <Banner text={t('common.notConfigured')} tone="warning" /> : null}
+
+            {mode === 'signup' ? (
+              <Field
+                label={t('auth.name')}
+                icon="person-outline"
+                placeholder={t('auth.namePlaceholder')}
+                value={name}
+                onChangeText={setName}
+                autoComplete="name"
+                textContentType="name"
+                autoCapitalize="words"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => emailRef.current?.focus()}
+                testID="name"
+              />
+            ) : null}
+            <Field
+              label={t('auth.email')}
+              icon="mail-outline"
+              placeholder={t('auth.emailPlaceholder')}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType={mode === 'signin' ? 'username' : 'emailAddress'}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              ref={emailRef}
+              testID="email"
+            />
+            <Field
+              label={t('auth.password')}
+              icon="lock-closed-outline"
+              placeholder={mode === 'signup' ? t('auth.passwordPlaceholder') : '••••••••'}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPw}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              textContentType={mode === 'signin' ? 'password' : 'newPassword'}
+              returnKeyType={mode === 'signin' ? 'go' : 'done'}
+              onSubmitEditing={mode === 'signin' ? submit : undefined}
+              ref={passwordRef}
+              testID="password"
+              right={
+                <Pressable
+                  onPress={() => setShowPw(!showPw)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPw ? t('auth.hidePassword') : t('auth.showPassword')}>
+                  <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+                </Pressable>
+              }
+            />
+
+            {mode === 'signup' ? (
+              <Pressable
+                onPress={() => setAgree(!agree)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agree }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TAP, marginBottom: space.sm }}>
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 7,
+                    borderWidth: 1.5,
+                    borderColor: agree ? colors.accent : colors.borderStrong,
+                    backgroundColor: agree ? colors.accent : colors.bg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  {agree ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
+                </View>
+                <Text style={{ fontSize: 14, color: colors.text, flex: 1, lineHeight: 20 }}>
+                  {t('auth.agree')}{' '}
+                  <Text style={{ fontWeight: '700', color: colors.accent }} onPress={() => router.push('/legal/terms')}>
+                    {t('auth.terms')}
+                  </Text>{' '}
+                  {t('auth.and')}{' '}
+                  <Text style={{ fontWeight: '700', color: colors.accent }} onPress={() => router.push('/legal/privacy')}>
+                    {t('auth.privacy')}
+                  </Text>
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {error ? <Banner text={error} tone="danger" /> : null}
+            <Button
+              title={mode === 'signin' ? t('auth.signIn') : t('auth.createAccountCta')}
+              onPress={submit}
+              loading={busy}
+              testID="submit"
+              style={{ marginTop: space.md, borderRadius: radius.md }}
+            />
+
+            <Pressable onPress={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} accessibilityRole="button" style={{ minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', marginTop: space.sm }}>
+              <Text style={{ fontSize: 15, color: colors.muted }}>
+                {mode === 'signin' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>{mode === 'signin' ? t('auth.createAccountCta') : t('auth.signIn')}</Text>
+              </Text>
+            </Pressable>
+
+            {/* Sample-data preview: offered before Supabase is configured, and in development builds for UI review. */}
+            {!isConfigured || __DEV__ ? (
+              <View style={{ gap: space.md, marginTop: space.lg }}>
+                <Button variant="secondary" icon="eye-outline" title={t('preview.traveller')} onPress={() => startPreview('traveller')} testID="preview-traveller" />
+                <Button variant="secondary" icon="storefront-outline" title={t('preview.host')} onPress={() => startPreview('host')} testID="preview-host" />
+                <Text style={[type.tiny, { textAlign: 'center' }]}>{t('preview.note')}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
       </ScrollView>
-    </SafeAreaView>
+      {/* Keeps the clock readable when the form scrolls under it. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.accent }} />
+    </View>
   );
 }

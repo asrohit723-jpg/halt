@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 
 import { resizeToBase64 } from '@/lib/photo';
@@ -16,9 +17,30 @@ function PermissionGate({ children }: { children: React.ReactNode }) {
   if (!perm) return <ProgressLine text={t('common.loading')} />;
   if (!perm.granted) {
     return (
-      <View style={{ gap: space.md, paddingVertical: space.lg }}>
-        <Body>{t('scan.permission')}</Body>
-        <Button title={t('scan.allow')} onPress={request} />
+      <View
+        style={{
+          alignItems: 'center',
+          gap: space.md,
+          padding: space.xl,
+          marginBottom: space.md,
+          borderRadius: radius.lg,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}>
+        <View
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 32,
+            backgroundColor: colors.accentSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Ionicons name="camera-outline" size={30} color={colors.accent} />
+        </View>
+        <Body style={{ textAlign: 'center' }}>{t('scan.permission')}</Body>
+        <Button title={t('scan.allow')} onPress={request} style={{ alignSelf: 'stretch' }} />
       </View>
     );
   }

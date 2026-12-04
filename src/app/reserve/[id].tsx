@@ -117,7 +117,7 @@ export default function Reserve() {
           onPress={pay}
           loading={busy}
           testID="pay"
-          icon={billTeam ? 'briefcase' : coinsCoverAll ? 'logo-bitcoin' : 'lock-closed'}
+          icon={billTeam ? 'briefcase' : coinsCoverAll ? 'wallet' : 'lock-closed'}
         />
       }>
       <Stack.Screen options={{ headerShown: false }} />
@@ -168,7 +168,7 @@ export default function Reserve() {
           />
           <PayOption
             selected={method === 'coins'}
-            icon="logo-bitcoin"
+            icon="wallet-outline"
             title={`${t('wallet.payCoins')} · ${t('wallet.coins', { count: have })}`}
             sub={have <= 0 ? t('wallet.payCoinsNone') : have >= need ? t('wallet.payCoinsFull', { have, need }) : t('wallet.payCoinsPart', { have })}
             onPress={() => setMethod('coins')}

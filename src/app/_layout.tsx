@@ -1,6 +1,6 @@
 import '@/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -16,12 +16,14 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   const { t } = useTranslation();
+  const pathname = usePathname();
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
         <AuthProvider>
           <NotificationsBridge />
-          <StatusBar style="dark" />
+          {/* White clock on the coral sign-in header, dark everywhere else. */}
+          <StatusBar style={pathname === '/sign-in' ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               headerTintColor: colors.text,
@@ -29,9 +31,14 @@ export default function RootLayout() {
               headerTitleStyle: { color: colors.text },
               headerBackTitle: t('common.back'),
               contentStyle: { backgroundColor: colors.bg },
+              statusBarStyle: 'dark',
+              // Solid bar: on iOS 26 the default bar is see-through and pages started underneath it.
+              headerTransparent: false,
+              headerStyle: { backgroundColor: colors.bg },
+              headerTitleAlign: 'center',
             }}>
             <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+            <Stack.Screen name="sign-in" options={{ headerShown: false, statusBarStyle: 'light' }} />
             <Stack.Screen name="(traveller)" options={{ headerShown: false }} />
             <Stack.Screen name="(host)" options={{ headerShown: false }} />
             <Stack.Screen name="pickup/[id]" options={{ presentation: 'modal', title: t('booking.pickupTitle') }} />

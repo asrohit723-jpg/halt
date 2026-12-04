@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import BookingCard from '@/components/BookingCard';
 import ManualForm from '@/components/ManualForm';
 import PreviewBanner from '@/components/PreviewBanner';
-import { Banner, ErrorState, Feature, LinkText, ProgressLine, Row, Screen, Section, SpotPhoto, StatusChip } from '@/components/ui';
-import { time } from '@/lib/format';
+import { Banner, CoinIcon, ErrorState, Feature, LinkText, ProgressLine, Row, Screen, Section } from '@/components/ui';
 import { usePlanner, type PlanFields } from '@/lib/planner';
 import { useProfile } from '@/lib/auth';
 import { useMyBookings, useWallet } from '@/lib/queries';
@@ -49,11 +49,18 @@ export default function Home() {
         </Text>
         {wallet.data ? (
           <Pressable onPress={() => router.push('/credits')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Ionicons name="logo-bitcoin" size={16} color={colors.accent} />
+            <CoinIcon size={16} />
             <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{t('wallet.coins', { count: coins })}</Text>
           </Pressable>
         ) : null}
       </Row>
+
+      {active ? (
+        <View style={{ marginBottom: space.lg }}>
+          <Text style={styles.kicker}>{t('home.activeBooking')}</Text>
+          <BookingCard b={active} style={{ marginBottom: 0 }} />
+        </View>
+      ) : null}
 
       <Text style={[type.hero, { marginBottom: space.lg }]}>{t('home.heading')}</Text>
 
@@ -77,7 +84,7 @@ export default function Home() {
                 returnKeyType="done"
                 submitBehavior="blurAndSubmit" // one sentence: Return closes the keyboard instead of adding a line
                 accessibilityLabel={t('home.heading')}
-                style={{ flex: 1, minHeight: 120, fontSize: 18, lineHeight: 26, color: colors.text, padding: 0, outlineStyle: 'none' } as any}
+                style={{ flex: 1, minHeight: 96, fontSize: 18, lineHeight: 26, color: colors.text, padding: 0, outlineStyle: 'none' } as any}
               />
               {sentence ? (
                 <Pressable onPress={() => setSentence('')} accessibilityLabel={t('common.close')} hitSlop={10}>
@@ -85,9 +92,16 @@ export default function Home() {
                 </Pressable>
               ) : null}
             </Row>
-            <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: space.lg, paddingVertical: space.sm }}>
-              <LinkText title={t('home.manual')} onPress={() => setManual(true)} />
-            </View>
+            <Row style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: space.md, paddingVertical: space.sm, justifyContent: 'space-between' }}>
+              <Pressable
+                onPress={() => setManual(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, minHeight: 40, borderRadius: radius.pill, backgroundColor: pressed ? colors.surfaceAlt : colors.surface })}>
+                <Ionicons name="create-outline" size={16} color={colors.text} />
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{t('home.manual')}</Text>
+              </Pressable>
+              <Text style={{ fontSize: 12, color: colors.faint, paddingRight: space.sm }}>{t('home.anyLanguage')}</Text>
+            </Row>
           </View>
 
           {planner.question ? (
@@ -108,7 +122,8 @@ export default function Home() {
               <Pressable
                 key={ex}
                 onPress={() => setSentence(ex)}
-                style={({ pressed }) => [{ width: 230, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.md, backgroundColor: pressed ? colors.surface : colors.bg }]}>
+                style={({ pressed }) => [{ width: 232, borderRadius: radius.md, padding: space.md, gap: 6, backgroundColor: pressed ? colors.surfaceAlt : colors.surface }]}>
+                <Ionicons name={/train|zug|ரயில்|ट्रेन/i.test(ex) ? 'train-outline' : 'airplane-outline'} size={18} color={colors.accent} />
                 <Text style={[type.small, { color: colors.text }]} numberOfLines={3}>
                   {ex}
                 </Text>
@@ -117,25 +132,6 @@ export default function Home() {
           </ScrollView>
         </>
       )}
-
-      {active ? (
-        <Section title={t('home.activeBooking')}>
-          <Pressable onPress={() => router.push(`/booking/${active.id}`)} accessibilityRole="button" style={[{ borderRadius: radius.lg, backgroundColor: colors.bg, overflow: 'hidden' }, shadow]}>
-            <Row style={{ alignItems: 'stretch', gap: 0 }}>
-              <SpotPhoto spotType={active.spots.type} height={112} rounded={false} style={{ width: 112 }} />
-              <View style={{ flex: 1, padding: space.lg, gap: 4 }}>
-                <Text style={type.h3} numberOfLines={1}>
-                  {active.spots.name}
-                </Text>
-                <Text style={type.small}>
-                  {t('home.collectBy')} {time(active.collect_by, active.spots.timezone)} · {t('common.bags', { count: active.bag_count })}
-                </Text>
-                <StatusChip status={active.status} flagged={active.flagged} />
-              </View>
-            </Row>
-          </Pressable>
-        </Section>
-      ) : null}
 
       <Section title={t('home.howTitle')}>
         <Feature icon="chatbox-ellipses-outline" title={t('home.how1Title')} subtitle={t('home.how1')} />
@@ -168,3 +164,7 @@ function BigFind({ busy, disabled, onPress, label }: { busy: boolean; disabled: 
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  kicker: { fontSize: 13, fontWeight: '700', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: space.sm },
+});

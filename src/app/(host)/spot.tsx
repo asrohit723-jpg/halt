@@ -1,7 +1,8 @@
 // My spot: hours, "Closed today", capacity, offer, photos. Closing or shortening hours while bags are
 // inside or bookings are arriving asks for a handover time or to move the arriving bookings.
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import HoursEditor, { type HoursValue } from '@/components/HoursEditor';
 import TimePicker from '@/components/TimePicker';
 import PreviewBanner from '@/components/PreviewBanner';
-import { Toggle, Banner, Body, Button, Card, ErrorState, Field, H2, Hero, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title } from '@/components/ui';
+import { Banner, Body, Button, Card, ErrorState, Field, H2, Hero, ListGroup, ListRow, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title, Toggle } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { time } from '@/lib/format';
@@ -17,7 +18,7 @@ import { switchMode } from '@/lib/mode';
 import { takePhoto } from '@/lib/photo';
 import { useHostSpot } from '@/lib/queries';
 import { localDateString } from '@shared/ranking.ts';
-import { radius, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
 
 export default function MySpot() {
@@ -98,16 +99,21 @@ export default function MySpot() {
         </Card>
       ) : null}
 
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Body style={{ fontWeight: '700' }}>{t('host.closedToday')}</Body>
-          <Toggle value={closedToday} disabled={busy} onValueChange={(v) => save({ closed_today: v })} />
-        </Row>
-      </Card>
+      <ListGroup style={{ marginTop: 0 }}>
+        <ListRow
+          icon="moon-outline"
+          title={t('host.closedToday')}
+          subtitle={t('host.closedTodaySub')}
+          right={<Toggle value={closedToday} disabled={busy} label={t('host.closedToday')} onValueChange={(v) => save({ closed_today: v })} />}
+        />
+      </ListGroup>
 
-      <H2>{t('host.hours')}</H2>
+      <H2 style={{ marginBottom: 2 }}>{t('host.hours')}</H2>
+      <Small style={{ marginBottom: space.md }}>{t('host.localTime', { time: time(now, spot.timezone), tz: spot.timezone })}</Small>
       <HoursEditor value={hours} onChange={setHours} />
-      <Button title={t('common.save')} variant="secondary" loading={busy} onPress={() => save(hours.is24h ? { is_24h: true } : { is_24h: false, hours: hours.hours })} />
+      <View style={{ marginTop: space.md }}>
+        <Button title={t('common.save')} variant="secondary" loading={busy} onPress={() => save(hours.is24h ? { is_24h: true } : { is_24h: false, hours: hours.hours })} />
+      </View>
 
       <H2>{t('host.capacity')}</H2>
       <Row>
@@ -120,29 +126,44 @@ export default function MySpot() {
       {offer !== (spot.offer_text ?? '') ? <Button title={t('common.save')} variant="secondary" onPress={() => save({ offer_text: offer.trim() || null })} /> : null}
 
       <H2>{t('host.photos')}</H2>
-      <Row>
+      <Row style={{ alignItems: 'flex-start' }}>
         {[
           ['storefront_photo', t('host.storefront'), spot.storefront_photo ? urls[spot.storefront_photo] : null] as const,
           ['storage_photo', t('host.storage'), spot.spot_private?.storage_photo ? urls[spot.spot_private.storage_photo] : null] as const,
         ].map(([field, label, url]) => (
           <View key={field} style={{ flex: 1, gap: space.sm }}>
-            <Small>{label}</Small>
-            {url ? <Image source={{ uri: url }} style={{ height: 110, borderRadius: radius.md }} /> : null}
-            <Button
-              title={t('host.takePhoto')}
-              variant="secondary"
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${t('host.takePhoto')}`}
+              disabled={busy}
               onPress={async () => {
                 const p = await takePhoto();
                 if (p) save({ [field]: p.b64 });
               }}
-            />
+              style={({ pressed }) => [styles.photoTile, !url && styles.photoEmpty, pressed && { opacity: 0.7 }]}>
+              {url ? (
+                <>
+                  <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <View style={styles.retake}>
+                    <Ionicons name="camera" size={14} color="#fff" />
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{t('host.retake')}</Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="camera-outline" size={26} color={colors.muted} />
+                  <Small style={{ fontSize: 13 }}>{t('host.tapToAdd')}</Small>
+                </>
+              )}
+            </Pressable>
+            <Small numberOfLines={1} style={{ fontWeight: '600', color: colors.text }}>{label}</Small>
           </View>
         ))}
       </Row>
 
-      <View style={{ marginTop: space.xl }}>
-        <Button title={t('host.switchToTraveller')} variant="secondary" onPress={() => switchMode(session?.user.id, 'traveller')} />
-      </View>
+      <ListGroup>
+        <ListRow icon="airplane-outline" title={t('host.switchToTraveller')} onPress={() => switchMode(session?.user.id, 'traveller')} />
+      </ListGroup>
 
       <TimePicker
         visible={handoverOpen}
@@ -151,7 +172,23 @@ export default function MySpot() {
         onClose={() => setHandoverOpen(false)}
         onPick={(d) => conflict && save({ ...conflict.patch, handover_until: d.toISOString() })}
       />
-      <Small style={{ marginTop: space.md }}>{time(now, spot.timezone)} · {spot.timezone}</Small>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  photoTile: { height: 120, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  photoEmpty: { backgroundColor: colors.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderStrong },
+  retake: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+});

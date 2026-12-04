@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -114,15 +115,28 @@ export default function Today() {
         {err ? <Banner tone="danger" text={err} /> : null}
 
         {spot ? (
-          <Row style={{ gap: space.md, marginBottom: space.xl, alignItems: 'stretch' }}>
-            {[
-              [t('host.held'), String(bagsHeld)],
-              [t('host.requests'), String(requests.length)],
-              [t('host.free'), String(Math.max(0, spot.capacity - bagsHeld - heldOutside))],
-            ].map(([k, v]) => (
-              <View key={k} style={{ flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: space.lg }}>
-                <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text }}>{v}</Text>
-                <Small>{k}</Small>
+          <Row style={{ gap: space.sm, marginBottom: space.xl, alignItems: 'stretch' }}>
+            {(
+              [
+                ['briefcase-outline', t('host.held'), bagsHeld, false],
+                ['notifications-outline', t('host.requests'), requests.length, requests.length > 0],
+                ['grid-outline', t('host.free'), Math.max(0, spot.capacity - bagsHeld - heldOutside), false],
+              ] as const
+            ).map(([icon, k, v, hot]) => (
+              <View
+                key={k}
+                style={{
+                  flex: 1,
+                  borderRadius: radius.md,
+                  padding: space.md,
+                  gap: 2,
+                  backgroundColor: hot ? colors.accent : colors.surface,
+                }}>
+                <Ionicons name={icon} size={18} color={hot ? '#fff' : colors.muted} />
+                <Text style={{ fontSize: 26, fontWeight: '800', color: hot ? '#fff' : colors.text, marginTop: 4 }}>{v}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: hot ? 'rgba(255,255,255,0.9)' : colors.muted }} numberOfLines={1} adjustsFontSizeToFit>
+                  {k}
+                </Text>
               </View>
             ))}
           </Row>

@@ -1,10 +1,10 @@
 // Hours chips ("24/7", "9 AM–9 PM", "10 AM–10 PM", "Custom") with a per-day editor.
 // A closing time earlier than the opening time means "closes after midnight".
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { colors, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 import TimePicker from './TimePicker';
 import { Body, Chip, Row, Small, Toggle } from './ui';
 
@@ -36,6 +36,8 @@ function toDate(hhmm: string) {
   d.setHours(h % 24, m, 0, 0);
   return d;
 }
+const timeBox = { paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.surface, borderRadius: radius.sm };
+
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 export default function HoursEditor({ value, onChange }: { value: HoursValue; onChange: (v: HoursValue) => void }) {
@@ -51,38 +53,62 @@ export default function HoursEditor({ value, onChange }: { value: HoursValue; on
     onChange({ is24h: false, hours: [...rest, { ...cur, ...patch }] });
   }
 
+  const presets: [string, string][] = [
+    ['24/7', '24/7'],
+    ['9-21', '9 AM–9 PM'],
+    ['10-22', '10 AM–10 PM'],
+    ['custom', t('host.custom')],
+  ];
+  function choose(k: string) {
+    setMode(k);
+    if (k === 'custom') {
+      if (value.is24h) onChange(PRESETS['9-21']);
+    } else onChange(PRESETS[k]);
+  }
+
   return (
-    <View style={{ gap: space.sm }}>
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Chip label="24/7" selected={mode === '24/7'} onPress={() => { setMode('24/7'); onChange(PRESETS['24/7']); }} />
-        <Chip label="9 AM–9 PM" selected={mode === '9-21'} onPress={() => { setMode('9-21'); onChange(PRESETS['9-21']); }} />
-        <Chip label="10 AM–10 PM" selected={mode === '10-22'} onPress={() => { setMode('10-22'); onChange(PRESETS['10-22']); }} />
-        <Chip label={t('host.custom')} selected={mode === 'custom'} onPress={() => { setMode('custom'); if (value.is24h) onChange(PRESETS['9-21']); }} />
-      </Row>
-      {mode === 'custom'
-        ? DAYS.map((d) => {
+    <View style={{ gap: space.md }}>
+      {/* Two by two, so no option wraps onto a line of its own. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {presets.map(([k, label]) => (
+          <Chip key={k} label={label} selected={mode === k} onPress={() => choose(k)} style={{ width: '48.5%' }} />
+        ))}
+      </View>
+      {mode === 'custom' ? (
+        <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' }}>
+          {DAYS.map((d, i) => {
             const h = value.hours.find((x) => x.weekday === d);
             return (
-              <Row key={d} style={{ justifyContent: 'space-between' }}>
-                <Body style={{ width: 56, fontWeight: '600' }}>{dayName(d)}</Body>
+              <Row
+                key={d}
+                style={{
+                  justifyContent: 'space-between',
+                  paddingHorizontal: space.lg,
+                  paddingVertical: space.sm,
+                  minHeight: 56,
+                  borderTopWidth: i ? StyleSheet.hairlineWidth * 2 : 0,
+                  borderTopColor: colors.border,
+                }}>
+                <Body style={{ width: 48, fontWeight: '600' }}>{dayName(d)}</Body>
                 {h ? (
-                  <Row style={{ flex: 1 }}>
-                    <Pressable onPress={() => setPick({ day: d, field: 'opens' })} style={{ padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }}>
-                      <Body>{h.opens.slice(0, 5)}</Body>
+                  <Row style={{ flex: 1, gap: space.sm }}>
+                    <Pressable onPress={() => setPick({ day: d, field: 'opens' })} style={timeBox}>
+                      <Body style={{ fontVariant: ['tabular-nums'] }}>{h.opens.slice(0, 5)}</Body>
                     </Pressable>
                     <Small>–</Small>
-                    <Pressable onPress={() => setPick({ day: d, field: 'closes' })} style={{ padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }}>
-                      <Body>{h.closes.slice(0, 5)}</Body>
+                    <Pressable onPress={() => setPick({ day: d, field: 'closes' })} style={timeBox}>
+                      <Body style={{ fontVariant: ['tabular-nums'] }}>{h.closes.slice(0, 5)}</Body>
                     </Pressable>
                   </Row>
                 ) : (
-                  <Small style={{ flex: 1 }}>{t('host.closedToday')}</Small>
+                  <Small style={{ flex: 1 }}>{t('host.closed')}</Small>
                 )}
-                <Toggle value={!!h} onValueChange={(on) => setDay(d, on ? {} : null)} />
+                <Toggle value={!!h} onValueChange={(on) => setDay(d, on ? {} : null)} label={dayName(d)} />
               </Row>
             );
-          })
-        : null}
+          })}
+        </View>
+      ) : null}
       {pick ? (
         <TimePicker
           visible

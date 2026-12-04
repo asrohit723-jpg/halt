@@ -1,42 +1,26 @@
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import BookingCard from '@/components/BookingCard';
 import PreviewBanner from '@/components/PreviewBanner';
-import { Button, EmptyState, ErrorState, Hero, Row, SkeletonList, Small, SpotPhoto, StatusChip } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Hero, SkeletonList, Small, SpotPhoto } from '@/components/ui';
 import { dateTime, money } from '@/lib/format';
 import { useMyBookings, type Booking } from '@/lib/queries';
-import { colors, radius, shadow, space, type } from '@/lib/theme';
+import { colors, space, type } from '@/lib/theme';
 
 const ACTIVE = ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay', 'payment_failed'];
-
-function Upcoming({ b }: { b: Booking }) {
-  const { t } = useTranslation();
-  return (
-    <Pressable onPress={() => router.push(`/booking/${b.id}`)} accessibilityRole="button" style={[{ borderRadius: radius.lg, backgroundColor: colors.bg, marginBottom: space.xl, overflow: 'hidden' }, shadow]}>
-      <SpotPhoto spotType={b.spots.type} height={160} rounded={false} />
-      <View style={{ padding: space.lg, gap: 6 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>
-            {b.spots.name}
-          </Text>
-          <StatusChip status={b.status} flagged={b.flagged} />
-        </Row>
-        <Small>
-          {dateTime(b.drop_at, b.spots.timezone)} → {dateTime(b.collect_by, b.spots.timezone)}
-        </Small>
-        <Small>{t('common.bags', { count: b.bag_count })}</Small>
-      </View>
-    </Pressable>
-  );
-}
 
 function Past({ b }: { b: Booking }) {
   const { t } = useTranslation();
   return (
-    <Pressable onPress={() => router.push(`/booking/${b.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', gap: space.lg, alignItems: 'center', marginBottom: space.lg }}>
-      <SpotPhoto spotType={b.spots.type} height={64} style={{ width: 64 }} />
+    <Pressable
+      onPress={() => router.push(`/booking/${b.id}`)}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', gap: space.lg, alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
+      <SpotPhoto spotType={b.spots.type} height={56} style={{ width: 56 }} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={type.h3} numberOfLines={1}>
           {b.spots.name}
@@ -47,6 +31,7 @@ function Past({ b }: { b: Booking }) {
         </Small>
         <Small>{t(`status.${b.status}`)}</Small>
       </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
     </Pressable>
   );
 }
@@ -64,7 +49,7 @@ export default function Bookings() {
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}>
         <PreviewBanner />
         <Hero>{t('tabs.bookings')}</Hero>
-        {q.isLoading ? <SkeletonList count={2} height={200} /> : null}
+        {q.isLoading ? <SkeletonList count={3} height={104} /> : null}
         {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
         {!q.isLoading && !all.length ? (
           <EmptyState
@@ -76,7 +61,7 @@ export default function Bookings() {
         ) : null}
         {active.length ? <Text style={[type.h2, { marginVertical: space.lg }]}>{t('bookings.active')}</Text> : null}
         {active.map((b) => (
-          <Upcoming key={b.id} b={b} />
+          <BookingCard key={b.id} b={b} />
         ))}
         {past.length ? <Text style={[type.h2, { marginVertical: space.lg }]}>{t('bookings.past')}</Text> : null}
         {past.map((b) => (

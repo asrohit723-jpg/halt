@@ -1,16 +1,16 @@
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import PreviewBanner from '@/components/PreviewBanner';
-import { Body, Card, Chip, EmptyState, ErrorState, H2, Hero, ListRow, Row, SkeletonList, Small } from '@/components/ui';
+import { Chip, EmptyState, ErrorState, H2, Hero, ListRow, Row, SkeletonList } from '@/components/ui';
 import { isPreview, PREVIEW_LEDGER } from '@/lib/preview';
 import { useAuth } from '@/lib/auth';
 import { dateTime, money } from '@/lib/format';
 import { useHostSpot } from '@/lib/queries';
 import { supabase } from '@/lib/supabase';
-import { colors, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 
 export default function Earnings() {
   const { t } = useTranslation();
@@ -44,22 +44,24 @@ export default function Earnings() {
         contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: 720, alignSelf: 'center' }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} />}>
         <PreviewBanner />
-        <Small style={{ fontWeight: '600', color: colors.text }}>{t('earnings.title')}</Small>
-        <Hero style={{ fontSize: 40, lineHeight: 46, marginTop: 4 }}>{money(earned, currency)}</Hero>
-        <Small style={{ marginBottom: space.xl }}>{t('earnings.heroSub')}</Small>
+        <Hero>{t('tabs.earnings')}</Hero>
         {q.isLoading ? <SkeletonList count={2} /> : null}
         {q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
-        <Row style={{ gap: space.md }}>
-          {[
-            [t('earnings.bags'), String(bags)],
-            [t('earnings.visitors'), String(visitors)],
-          ].map(([k, v]) => (
-            <Card key={k} style={{ flex: 1, padding: space.lg }}>
-              <Body style={{ fontSize: 22, fontWeight: '800' }}>{v}</Body>
-              <Small>{k}</Small>
-            </Card>
-          ))}
-        </Row>
+        <View style={{ backgroundColor: colors.ink, borderRadius: radius.lg, padding: space.xl, gap: 2 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '600' }}>{t('earnings.title')}</Text>
+          <Text style={{ color: '#fff', fontSize: 38, fontWeight: '800', letterSpacing: -0.6 }}>{money(earned, currency)}</Text>
+          <Row style={{ gap: space.xl, marginTop: space.md }}>
+            {[
+              [t('earnings.bags'), String(bags)],
+              [t('earnings.visitors'), String(visitors)],
+            ].map(([k, v]) => (
+              <View key={k}>
+                <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{v}</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>{k}</Text>
+              </View>
+            ))}
+          </Row>
+        </View>
         <H2>{t('earnings.payouts')}</H2>
         {!q.isLoading && !(q.data?.ledger ?? []).length ? <EmptyState text={t('earnings.empty')} /> : null}
         {(q.data?.ledger ?? []).map((e) => (

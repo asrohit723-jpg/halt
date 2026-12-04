@@ -1,4 +1,4 @@
-import { ComponentPropsWithRef, ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
+import { Children, cloneElement, ComponentPropsWithRef, ComponentRef, createContext, isValidElement, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import {
   Switch,
   ActivityIndicator,
@@ -67,6 +67,7 @@ export function Screen({
   padded = true,
   edges = ['top'],
   header,
+  bleed,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -74,17 +75,27 @@ export function Screen({
   padded?: boolean;
   edges?: ('top' | 'bottom')[];
   header?: ReactNode;
+  /**
+   * Height of a photo header that runs under the status bar (screens without a navigation bar).
+   * Once the photo scrolls away, a white strip fades in behind the clock so text never sits under it.
+   */
+  bleed?: number;
 }) {
   const insets = useSafeAreaInsets();
   const { ref, lift } = useKeyboardLift(!!footer);
+  const [scrollY] = useState(() => new Animated.Value(0)); // state, not a ref: it is read while rendering
   const body = scroll ? (
-    <ScrollView
+    <Animated.ScrollView
       contentContainerStyle={[padded && styles.padded, { paddingBottom: space.xxxl }]}
       {...keyboardScrollProps}
       automaticallyAdjustKeyboardInsets={!footer} // with a footer, the lift below already shrinks the scroll area
+      // Start below the (see-through) iOS navigation bar, unless a photo header should run under the clock.
+      contentInsetAdjustmentBehavior={bleed ? 'never' : 'automatic'}
+      onScroll={bleed ? Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }) : undefined}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}>
       {children}
-    </ScrollView>
+    </Animated.ScrollView>
   ) : (
     <Pressable style={[{ flex: 1 }, padded && styles.padded]} onPress={Keyboard.dismiss} accessible={false}>
       {children}
@@ -95,6 +106,22 @@ export function Screen({
       <View ref={ref} style={[styles.inner, lift ? { paddingBottom: lift } : null]}>
         {header}
         {body}
+        {bleed ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.statusScrim,
+              {
+                height: insets.top,
+                opacity: scrollY.interpolate({
+                  inputRange: [Math.max(0, bleed - insets.top - 48), Math.max(1, bleed - insets.top)],
+                  outputRange: [0, 1],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ]}
+          />
+        ) : null}
         {footer ? (
           <View style={[styles.footer, { paddingBottom: lift ? space.md : Math.max(space.lg, edges.includes('bottom') ? 0 : insets.bottom) }]}>
             {footer}
@@ -157,8 +184,12 @@ export function Body({ children, style, muted }: { children: ReactNode; style?: 
   return <Text style={[type.body, muted && { color: colors.muted }, style]}>{children}</Text>;
 }
 
-export function Small({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[type.small, style]}>{children}</Text>;
+export function Small({ children, style, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  return (
+    <Text style={[type.small, style]} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 // ------------------------------------------------------------------ actions
@@ -240,9 +271,10 @@ export function Toggle({ value, onValueChange, disabled, label }: { value: boole
       onValueChange={onValueChange}
       disabled={disabled}
       accessibilityLabel={label}
-      trackColor={{ true: colors.ink, false: colors.surfaceAlt }}
-      thumbColor="#ffffff"
-      {...({ activeThumbColor: '#ffffff' } as object)}
+      // iOS draws its own native switch (custom colours look like an outlined black pill on iOS 26).
+      {...(Platform.OS === 'ios'
+        ? {}
+        : { trackColor: { true: colors.ink, false: colors.surfaceAlt }, thumbColor: '#ffffff', activeThumbColor: '#ffffff' })}
     />
   );
 }
@@ -255,12 +287,14 @@ export function Chip({
   onPress,
   tone,
   icon,
+  style,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   tone?: Tone;
   icon?: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const t = tone ? toneColors(tone) : null;
   return (
@@ -273,6 +307,7 @@ export function Chip({
         styles.chip,
         selected && { backgroundColor: colors.ink, borderColor: colors.ink },
         t && { backgroundColor: t.bg, borderColor: t.bg, minHeight: 30, paddingHorizontal: 10 },
+        style,
       ]}>
       <Text style={[styles.chipText, selected && { color: '#fff' }, t && { color: t.fg, fontSize: 13 }]}>
         {icon ? `${icon} ` : ''}
@@ -295,7 +330,7 @@ export function PillTabs<T extends string>({ items, value, onChange }: { items: 
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             style={[styles.pillTab, on && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : colors.text }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: on ? '#fff' : colors.text }}>
               {it.label}
               {it.count != null ? ` (${it.count})` : ''}
             </Text>
@@ -341,14 +376,65 @@ export function Stepper({ value, onChange, min = 0, max = 99, label, sub }: { va
   );
 }
 
-/** Text field with a label. Pass `ref` to move focus to it from the previous field's Next key. */
-export function Field(props: ComponentPropsWithRef<typeof TextInput> & { label?: string; hint?: string }) {
-  const { label, hint, style, ...rest } = props;
+/**
+ * Text field with a label: soft grey fill, an optional leading icon and trailing accessory (e.g. a
+ * show-password eye), and a dark outline while focused. Pass `ref` to move focus to it from the
+ * previous field's Next key.
+ */
+export function Field(
+  props: ComponentPropsWithRef<typeof TextInput> & { label?: string; hint?: string; icon?: IconName; right?: ReactNode; error?: boolean },
+) {
+  const { label, hint, style, icon, right, error, onFocus, onBlur, multiline, ...rest } = props;
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ marginBottom: space.lg }}>
       {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
-      <TextInput placeholderTextColor={colors.faint} style={[styles.input, style]} {...rest} />
+      <View
+        style={[
+          styles.inputWrap,
+          multiline && { alignItems: 'flex-start', paddingTop: space.md },
+          focused && { borderColor: colors.ink, backgroundColor: colors.bg },
+          error && { borderColor: colors.danger },
+        ]}>
+        {icon ? <Ionicons name={icon} size={20} color={focused ? colors.text : colors.faint} /> : null}
+        <TextInput
+          placeholderTextColor={colors.faint}
+          multiline={multiline}
+          style={[styles.input, multiline && { textAlignVertical: 'top' }, style]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          {...rest}
+        />
+        {right}
+      </View>
       {hint ? <Small style={{ marginTop: 6 }}>{hint}</Small> : null}
+    </View>
+  );
+}
+
+/** Two or three options in a grey track with a white thumb (iOS-style segmented control). */
+export function Segmented<T extends string>({ items, value, onChange }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void }) {
+  return (
+    <View style={styles.segTrack} accessibilityRole="tablist">
+      {items.map((it) => {
+        const on = it.key === value;
+        return (
+          <Pressable
+            key={it.key}
+            onPress={() => onChange(it.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            style={[styles.segItem, on && [styles.segOn, shadowSm]]}>
+            <Text style={{ fontSize: 15, fontWeight: on ? '700' : '600', color: on ? colors.text : colors.muted }}>{it.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -380,6 +466,32 @@ export function Banner({ text, tone = 'info', icon }: { text: string; tone?: Ton
   );
 }
 
+/** Inside a ListGroup, rows drop their own dividers and get inner padding. */
+const GroupCtx = createContext<{ grouped: boolean }>({ grouped: false });
+
+/**
+ * iOS-style grouped list: a small grey label above a rounded card whose rows are separated by
+ * hairlines. Use it for settings and action lists instead of full-width rows with big headings.
+ */
+export function ListGroup({ title, children, style }: { title?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const items = Children.toArray(children).filter(Boolean);
+  return (
+    <View style={[{ marginTop: space.xl }, style]}>
+      {title ? <Text style={styles.groupTitle}>{title}</Text> : null}
+      <GroupCtx.Provider value={{ grouped: true }}>
+        <View style={styles.group}>
+          {items.map((c, i) => (
+            <View key={i}>
+              {i > 0 ? <View style={styles.groupDivider} /> : null}
+              {isValidElement(c) ? cloneElement(c) : c}
+            </View>
+          ))}
+        </View>
+      </GroupCtx.Provider>
+    </View>
+  );
+}
+
 /** Settings-style row with an icon, text and a chevron. */
 export function ListRow({
   icon,
@@ -396,19 +508,53 @@ export function ListRow({
   right?: ReactNode;
   danger?: boolean;
 }) {
+  const { grouped } = useContext(GroupCtx);
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [styles.listRow, pressed && { opacity: 0.6 }]}>
-      {icon ? <Ionicons name={icon} size={24} color={danger ? colors.danger : colors.text} /> : null}
+      style={({ pressed }) => [
+        styles.listRow,
+        grouped && { borderBottomWidth: 0, paddingHorizontal: space.lg, minHeight: 58 },
+        pressed && (grouped ? { backgroundColor: colors.surfaceAlt } : { opacity: 0.6 }),
+      ]}>
+      {icon ? (
+        <View style={[styles.rowIcon, danger && { backgroundColor: colors.dangerSoft }]}>
+          <Ionicons name={icon} size={18} color={danger ? colors.danger : colors.text} />
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
-        <Text style={[type.body, danger && { color: colors.danger }]}>{title}</Text>
+        <Text style={[type.body, { fontWeight: '500' }, danger && { color: colors.danger }]}>{title}</Text>
         {subtitle ? <Small>{subtitle}</Small> : null}
       </View>
-      {right ?? (onPress ? <Ionicons name="chevron-forward" size={20} color={colors.text} /> : null)}
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={colors.faint} /> : null)}
     </Pressable>
+  );
+}
+
+/**
+ * Tappable card that keeps both its shadow and its rounded corners: iOS drops the shadow of a view
+ * that clips its children, so the shadow sits on an outer view and the clipping on an inner one.
+ */
+export function PressCard({ onPress, children, style, testID }: { onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [{ borderRadius: radius.lg, backgroundColor: colors.bg, transform: [{ scale: pressed ? 0.985 : 1 }] }, shadow, style]}>
+      <View style={{ borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>{children}</View>
+    </Pressable>
+  );
+}
+
+/** Halt Coins mark: a small coral coin with an "H" (not a crypto logo). */
+export function CoinIcon({ size = 18 }: { size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: size > 20 ? 2 : 1.5, borderColor: '#FFD1DA' }}>
+      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.52, lineHeight: size * 0.62, includeFontPadding: false } as TextStyle}>H</Text>
+    </View>
   );
 }
 
@@ -583,11 +729,12 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.bg,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
   pillTab: {
-    minHeight: 40,
-    paddingHorizontal: space.lg,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
@@ -620,16 +767,28 @@ const styles = StyleSheet.create({
   },
   stepVal: { fontSize: 17, fontWeight: '500', minWidth: 28, textAlign: 'center', color: colors.text },
   fieldLabel: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 8 },
-  input: {
-    minHeight: 56,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
+  inputWrap: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+    borderRadius: radius.md,
     paddingHorizontal: space.lg,
+    backgroundColor: colors.surface,
+  },
+  input: {
+    flex: 1,
+    minHeight: 50,
     fontSize: 16,
     color: colors.text,
-    backgroundColor: colors.bg,
+    paddingVertical: Platform.OS === 'android' ? 8 : 12,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
+  segTrack: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 4, gap: 4 },
+  segItem: { flex: 1, minHeight: 42, borderRadius: radius.sm + 2, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.bg },
   card: {
     backgroundColor: colors.bg,
     borderRadius: radius.md,
@@ -640,6 +799,19 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   banner: { borderRadius: radius.md, padding: space.lg, marginVertical: space.sm, flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 64, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: 'transparent' },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  statusScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.bg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  group: { backgroundColor: colors.bg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  groupDivider: { height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.border, marginLeft: space.lg + 34 + space.md },
+  groupTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: space.sm, marginLeft: space.xs },
   photoBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: '#fff', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
 });

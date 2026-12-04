@@ -1,7 +1,7 @@
 // Show pickup code: booking QR + 6-digit pickup code in large digits. Works offline:
 // the code is in secure storage and the QR payload is cached on the device.
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ import { Banner, Body, Button, Screen, Small } from '@/components/ui';
 import { callFn } from '@/lib/api';
 import { useOfflineQr } from '@/lib/offline';
 import { getPickupCode, savePickupCode } from '@/lib/secure';
-import { colors, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 
 export default function Pickup() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -45,9 +45,14 @@ export default function Pickup() {
         {qr ? <Body style={{ fontSize: 22, fontWeight: '700', letterSpacing: 3 }}>{qr.booking_code}</Body> : null}
         <Small>{t('booking.pickupTitle')}</Small>
         {code ? (
-          <Body style={{ fontSize: 56, fontWeight: '800', letterSpacing: 10, color: colors.text }}>
-            {code.slice(0, 3)} {code.slice(3)}
-          </Body>
+          // Its own line height: the body style's 22 pt clipped the top of these 56 pt digits.
+          <View style={{ alignSelf: 'stretch', alignItems: 'center', paddingVertical: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface }}>
+            <Text
+              accessibilityLabel={code.split('').join(' ')}
+              style={{ fontSize: 52, lineHeight: 62, fontWeight: '800', letterSpacing: 8, color: colors.text, fontVariant: ['tabular-nums'] }}>
+              {code.slice(0, 3)} {code.slice(3)}
+            </Text>
+          </View>
         ) : (
           <Body muted>{t('booking.noCode')}</Body>
         )}

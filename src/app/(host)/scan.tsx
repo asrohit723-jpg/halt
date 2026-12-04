@@ -65,6 +65,8 @@ export default function Scan() {
     useCallback(() => {
       setActive(true);
       setResult(null);
+      setCode('');
+      setErr(null);
       return () => setActive(false);
     }, []),
   );

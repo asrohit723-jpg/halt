@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { BagCamera } from '@/components/HostCamera';
@@ -25,6 +25,7 @@ interface Bag {
 export default function Release() {
   const { id, qr, code } = useLocalSearchParams<{ id: string; qr?: string; code?: string }>();
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const ref = qr ? { qr } : { code };
   const q = useQuery({
     queryKey: ['host', 'release', id],
@@ -91,6 +92,9 @@ export default function Release() {
         { requestId: (rids.current[bag.id] ??= newRequestId()) },
       );
       setResults((x) => ({ ...x, [bag.id]: r }));
+      // Today and Earnings catch up; not this screen's own lookup (it would fail once the bags are out and hide the receipt).
+      qc.invalidateQueries({ queryKey: ['host'], predicate: (q) => q.queryKey[1] !== 'release' });
+      qc.invalidateQueries({ queryKey: ['booking', id] });
       if (r.receipt) setReceipt(r.receipt);
     } catch (e: any) {
       setMsg({ text: e.message, tone: 'danger' });

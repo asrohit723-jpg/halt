@@ -122,11 +122,12 @@ function leaflet(pins: Pin[], me: { lat: number; lng: number } | null) {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>html,body,#m{height:100%;margin:0}.p{transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;border-radius:999px;padding:5px 9px;font:800 13px -apple-system,system-ui,sans-serif;background:#fff;color:#222;box-shadow:0 2px 6px rgba(0,0,0,.25)}.p.s{background:#222;color:#fff;padding:7px 12px;font-size:14px}.me{width:16px;height:16px;border-radius:8px;background:#1F5FBF;border:3px solid #fff;box-shadow:0 0 0 6px rgba(31,95,191,.25);transform:translate(-50%,-50%)}</style>
 </head><body><div id="m"></div><script>
-var pins=${JSON.stringify(pins)};var me=${JSON.stringify(me)};
+var pins=${JSON.stringify(pins).replace(/</g, '\\u003c')};var me=${JSON.stringify(me)};
 var map=L.map('m',{zoomControl:false,attributionControl:true});
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 var mk={};var b=[];
-pins.forEach(function(p){var el='<div class="p" id="p'+p.id+'">'+p.label+'</div>';
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+pins.forEach(function(p){var el='<div class="p" id="p'+p.id+'">'+esc(p.label)+'</div>';
 var m=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:el,iconSize:[0,0]})}).addTo(map);
 m.on('click',function(){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(p.id)});mk[p.id]=m;b.push([p.lat,p.lng]);});
 if(me){L.marker([me.lat,me.lng],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[0,0]})}).addTo(map);}

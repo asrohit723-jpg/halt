@@ -100,7 +100,7 @@ function Reserve() {
       qc.invalidateQueries({ queryKey: ['bookings'] });
       router.replace(`/booking/${res.booking_id}?from=checkout`);
     } catch (e: any) {
-      setErr(e.code === 'blocked' ? t('reserve.blocked') : e.message);
+      setErr(e.code === 'blocked' ? t('reserve.blocked') : e.code === 'network' ? t('common.offline') : e.message);
       if (e.code === 'team_cap' || e.code === 'team_not_active') {
         setTeamChoice(false); // fall back to card for this booking
         qc.invalidateQueries({ queryKey: ['team'] });

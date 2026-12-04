@@ -347,7 +347,8 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
   // Ledger: split the full price (credits included). The host is paid regardless of card failure.
   const split = revenueSplit(m, total, b.bag_count);
   const availableAt = b.flagged ? null : new Date(Date.now() + 24 * 3_600_000).toISOString();
-  await db.from('ledger_entries').insert([
+  const { count: ledgerRows } = await db.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('booking_id', bookingId);
+  if (!ledgerRows) await db.from('ledger_entries').insert([
     { booking_id: bookingId, host_id: b.spots.owner_id, party: 'host', amount: split.host, currency: b.currency, status: 'on_hold', available_at: availableAt },
     { booking_id: bookingId, party: 'platform', amount: split.platform - stripeFee, currency: b.currency, status: 'on_hold', available_at: availableAt },
     ...(stripeFee ? [{ booking_id: bookingId, party: 'stripe_fee', amount: stripeFee, currency: b.currency, status: 'paid' }] : []),

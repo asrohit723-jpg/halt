@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { BagCamera } from '@/components/HostCamera';
@@ -11,6 +11,7 @@ import { space } from '@/lib/theme';
 export default function CheckIn() {
   const { id, qr, code } = useLocalSearchParams<{ id: string; qr?: string; code?: string }>();
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const q = useQuery({
     queryKey: ['host', 'scan', id],
     queryFn: () => callFn<any>('checkin_scan', { ...(qr ? { qr } : { code }), purpose: 'checkin' }, { mutating: false }),
@@ -51,6 +52,8 @@ export default function CheckIn() {
     setBusy(true);
     try {
       await callFn('checkin_complete', { booking_id: id, action: 'complete' }, { requestId: doneId.current });
+      qc.invalidateQueries({ queryKey: ['host'], predicate: (q) => q.queryKey[1] !== 'scan' });
+      qc.invalidateQueries({ queryKey: ['booking', id] });
       router.replace('/(host)/today');
     } catch (e: any) {
       setMsg({ text: e.message, tone: 'danger' });

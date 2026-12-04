@@ -2,7 +2,7 @@
 // brackets, a sweeping line, an instruction and a torch button. Without camera permission it shows a friendly card.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult, type PermissionResponse } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 
@@ -45,9 +45,8 @@ function Corner({ pos, size, thick, color, round, inset = 0 }: { pos: Pos; size:
 const CORNERS: Pos[] = ['tl', 'tr', 'bl', 'br'];
 
 /** Shown instead of the camera when permission is missing. */
-function NoCamera() {
+function NoCamera({ perm, request }: { perm: PermissionResponse | null; request: () => Promise<PermissionResponse> }) {
   const { t } = useTranslation();
-  const [perm, request] = useCameraPermissions();
   const canAsk = perm?.canAskAgain !== false;
   return (
     <View
@@ -106,7 +105,8 @@ function NoCamera() {
 export default function ScanCamera({ onScan, paused }: { onScan: (data: string) => void; paused?: boolean }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
-  const [perm] = useCameraPermissions();
+  // One permission hook for the card and the camera: a second copy would not hear that the host just said yes.
+  const [perm, request] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const last = useRef<{ data: string; at: number } | null>(null);
   const [sweep] = useState(() => new Animated.Value(0));
@@ -124,7 +124,7 @@ export default function ScanCamera({ onScan, paused }: { onScan: (data: string) 
     return () => loop.stop();
   }, [sweep]);
 
-  if (perm && !perm.granted) return <NoCamera />;
+  if (perm && !perm.granted) return <NoCamera perm={perm} request={request} />;
   if (!perm)
     return (
       <View

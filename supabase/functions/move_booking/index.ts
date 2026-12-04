@@ -8,7 +8,7 @@ Deno.serve(
   handler({ name: 'move_booking', shape: { booking_id: z.uuid(), spot_id: z.uuid() } }, async ({ body, user, db }) => {
     const b = await bookingForTraveller(db, user.id, body.booking_id);
     if (!['reserved', 'confirmed', 'rejected'].includes(b.status)) throw new HttpError(409, 'not_movable');
-    const { data: spot } = await db.from('spots').select('id, lat_approx, lng_approx, market_code').eq('id', body.spot_id).maybeSingle();
+    const { data: spot } = await db.from('spots').select('id, lat_approx, lng_approx, market_code').eq('id', body.spot_id).eq('status', 'approved').maybeSingle();
     if (!spot) throw new HttpError(404, 'not_found');
     const { data: priv } = await db.from('booking_private').select('plan_context').eq('booking_id', b.id).maybeSingle();
     const pc = (priv?.plan_context ?? {}) as any;

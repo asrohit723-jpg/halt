@@ -312,7 +312,7 @@ export default function BookingScreen() {
             {addr ? (
               <ListGroup style={{ marginTop: space.lg }}>
                 <ListRow icon="location-outline" title={addr.address} subtitle={b.spots.landmark ?? undefined} onPress={() => openDirections(addr.lat, addr.lng, b.spots.name)} />
-                <ListRow icon="call-outline" title={t('common.call')} subtitle={addr.phone} onPress={() => RNLinking.openURL(`tel:${addr.phone}`)} />
+                {addr.phone ? <ListRow icon="call-outline" title={t('common.call')} subtitle={addr.phone} onPress={() => RNLinking.openURL(`tel:${addr.phone}`)} /> : null}
               </ListGroup>
             ) : null}
           </Section>

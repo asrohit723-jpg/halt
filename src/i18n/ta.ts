@@ -217,7 +217,7 @@ const ta: DeepPartial<Dict> = {
     checkPrice: "விலையைப் பார்க்கவும்",
     signIn: "உள்நுழைக",
     signInCta: "உள்நுழைக அல்லது பதிவு செய்க",
-    notNow: "இப்போது வேண்டாம்",
+    notNow: "பிறகு",
     guestBookingsTitle: "உங்கள் முன்பதிவுகள் இங்கே",
     guestBookingsText: "உங்கள் பைகள், பிக்அப் குறியீடுகள் மற்றும் ரசீதுகளைப் பார்க்க உள்நுழைக.",
     guestProfileTitle: "உங்கள் Halt கணக்கு",

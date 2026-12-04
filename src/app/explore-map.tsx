@@ -25,7 +25,8 @@ export default function ExploreMap() {
   const priceOf = usePriceLabel();
   const [cat, setCat] = useState<Cat>(params.cat ?? 'all');
   const [selected, setSelected] = useState<string | null>(null);
-  const [me, setMe] = useState<{ lat: number; lng: number } | null>(nearby.here);
+  const [located, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const me = located ?? nearby.here; // the GPS fix usually arrives after this screen opens
   const map = useRef<ExploreMapHandle>(null);
   const list = useRef<FlatList<NearbySpot>>(null);
   const spots = nearby.spots.filter((s) => cat === 'all' || s.type === cat);

@@ -20,9 +20,19 @@ export default function Pickup() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // The booking screen fetches the code right after check-in and stores it; pick it up as soon as it is there.
+  // (Not issued from here: every new code cancels the last one and "new code" is limited per hour.)
   useEffect(() => {
-    if (id) getPickupCode(id).then(setCode);
-  }, [id]);
+    if (!id || code) return;
+    let alive = true;
+    const read = () => getPickupCode(id).then((c) => alive && c && setCode(c)).catch(() => {});
+    read();
+    const h = setInterval(read, 1500);
+    return () => {
+      alive = false;
+      clearInterval(h);
+    };
+  }, [id, code]);
 
   async function newCode() {
     setBusy(true);

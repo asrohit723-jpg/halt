@@ -304,7 +304,10 @@ export default function Onboarding() {
                 [t('host.storage'), 'file-tray-stacked-outline', storage, setStorage],
               ] as const
             ).map(([label, icon, val, set]) => (
-              <Pressable key={label} onPress={async () => set(await takePhoto())} accessibilityRole="button" style={{ flex: 1, gap: space.sm }}>
+              <Pressable key={label} onPress={async () => {
+                  const p = await takePhoto();
+                  if (p) set(p); // cancelling keeps the photo that is already there
+                }} accessibilityRole="button" style={{ flex: 1, gap: space.sm }}>
                 {val ? (
                   <Image source={{ uri: val.uri }} style={styles.photo} />
                 ) : (

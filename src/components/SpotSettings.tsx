@@ -183,9 +183,10 @@ export function ClosureSheet({
 
             <Button title={t('hostSpot.keepOpen')} variant="ghost" onPress={onCancel} />
           </View>
+          {/* Inside this sheet: on iPhone a second sheet only shows when it opens from the first. */}
+          <TimePicker visible={picking} value={until} min={new Date(now)} onClose={() => setPicking(false)} onPick={onUntil} />
         </View>
       </Modal>
-      <TimePicker visible={picking} value={until} min={new Date(now)} onClose={() => setPicking(false)} onPick={onUntil} />
     </>
   );
 }

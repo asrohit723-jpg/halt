@@ -167,7 +167,12 @@ export default function SignIn() {
   async function resend() {
     setError(null);
     setInfo(null);
-    const { error: err } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+    let err: { message: string } | null = null;
+    try {
+      ({ error: err } = await supabase.auth.resend({ type: 'signup', email: email.trim().toLowerCase() }));
+    } catch (e: any) {
+      err = { message: e?.message ?? t('common.offline') };
+    }
     if (err) return setError(/rate|seconds|many/i.test(err.message) ? t('auth.codeWait') : err.message);
     setSentAt(Date.now());
     setCode('');

@@ -47,7 +47,16 @@ Deno.serve(
     }
     const bag = must(await db.from('bags').select('*').eq('id', body.bag_id).eq('booking_id', b.id).maybeSingle()) as any;
     if (!bag) throw new HttpError(404, 'bag_not_found');
-    if (bag.released_at) return { already_released: true, bag_id: bag.id };
+    if (bag.released_at) {
+      // A retry after a failed settlement: every bag is out but the booking was never settled.
+      const { data: left } = await db.from('bags').select('id').eq('booking_id', b.id).is('released_at', null);
+      if (!left?.length) {
+        const receipt = await settleBooking(db, b.id, user.id);
+        await addEvent(db, b.id, 'released', user.id, { total: receipt.total, retry: true });
+        return { already_released: true, bag_id: bag.id, receipt };
+      }
+      return { already_released: true, bag_id: bag.id };
+    }
     if (norm(body.tag_code) !== bag.tag_code) {
       throw new HttpError(409, 'tag_mismatch', `This tag does not belong to bag ${bag.position}. Expected ${bag.tag_code}.`);
     }

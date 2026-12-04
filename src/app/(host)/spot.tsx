@@ -88,12 +88,15 @@ export default function MySpot() {
     setMsg(null);
     try {
       const res = await callFn<{ spot?: any }>('spot_upsert', { spot_id: spot.id, ...patch }, { requestId: newRequestId() });
-      if (res?.spot)
+      if (res?.spot) {
+        // my_spot hands back spot_private as one object; keep the same shape here.
+        const fresh = { ...res.spot, spot_private: Array.isArray(res.spot.spot_private) ? res.spot.spot_private[0] : res.spot.spot_private };
         qc.setQueryData(['host', 'spot', session?.user.id, spot.id], (old: any) => ({
           ...(old ?? {}),
-          ...res,
+          spot: fresh,
           urls: { ...(old?.urls ?? {}), ...(res as any).urls },
         }));
+      }
       qc.invalidateQueries({ queryKey: ['host'] }); // refresh in the background, never waited on
       if (!quiet) {
         setMsg({ text: t('host.saved'), tone: 'success' });
@@ -195,7 +198,11 @@ export default function MySpot() {
           <HoursEditor value={hours} onChange={setHours} />
           {hoursChanged ? (
             <View style={{ gap: space.xs }}>
-              <Button title={t('common.save')} loading={busy === 'hours'} onPress={() => run(hours.is24h ? { is_24h: true } : { is_24h: false, hours: hours.hours }, 'hours')} />
+              <Button
+                title={t('common.save')}
+                loading={busy === 'hours'}
+                disabled={!hours.is24h && hours.hours.length === 0}
+                onPress={() => run(hours.is24h ? { is_24h: true } : { is_24h: false, hours: hours.hours }, 'hours')} />
               <Button title={t('hostSpot.undo')} variant="ghost" onPress={() => setHours(savedHours)} />
             </View>
           ) : null}
@@ -330,6 +337,7 @@ export default function MySpot() {
     },
   ];
   const current = SECTIONS.find((x) => x.key === section);
+  const closure = <ClosureSheet conflict={conflict} until={handover} onUntil={setHandover} timezone={spot.timezone} now={now} onCancel={() => setConflict(null)} onConfirm={confirmClosure} />;
 
   return (
     <Screen>
@@ -356,7 +364,11 @@ export default function MySpot() {
 
       <ListGroup style={{ marginTop: space.lg }}>
         {SECTIONS.map((x) => (
-          <ListRow key={x.key} icon={x.icon} title={x.title} subtitle={x.value} onPress={() => setSection(x.key)} />
+          <ListRow key={x.key} icon={x.icon} title={x.title} subtitle={x.value} onPress={() => {
+              setMsg(null);
+              setSection(x.key);
+            }}
+          />
         ))}
       </ListGroup>
 
@@ -367,7 +379,7 @@ export default function MySpot() {
       </ListGroup>
 
       {/* One section at a time, on its own sheet. */}
-      <Modal visible={!!current} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSection(null)}>
+      <Modal visible={!!current} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSection(null)} onDismiss={() => setSection(null)}>
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
           <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: space.md }}>
             <Text style={type.h2}>{current?.title}</Text>
@@ -375,14 +387,16 @@ export default function MySpot() {
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </Row>
-          <ScrollView contentContainerStyle={{ padding: space.xl, paddingTop: space.sm, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: space.xl, paddingTop: space.sm, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
             {current?.body}
           </ScrollView>
+          {/* A second sheet must open from inside the first one on iPhone, or it never shows. */}
+          {section ? closure : null}
         </View>
       </Modal>
 
-      <ClosureSheet conflict={conflict} until={handover} onUntil={setHandover} timezone={spot.timezone} now={now} onCancel={() => setConflict(null)} onConfirm={confirmClosure} />
+      {section ? null : closure}
     </Screen>
   );
 }

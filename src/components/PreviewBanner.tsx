@@ -21,7 +21,17 @@ export default function PreviewBanner() {
         router.replace('/sign-in');
       }}
       accessibilityRole="button"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 8, marginBottom: space.md, alignSelf: 'flex-start' }}>
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.sm,
+        backgroundColor: colors.surface,
+        borderRadius: radius.pill,
+        paddingHorizontal: space.md,
+        paddingVertical: 8,
+        marginBottom: space.md,
+        alignSelf: 'flex-start',
+      }}>
       <Ionicons name="eye-outline" size={16} color={colors.text} />
       <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>{t('preview.banner')}</Text>
       <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text, textDecorationLine: 'underline' }}>{t('preview.exit')}</Text>

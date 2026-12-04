@@ -15,6 +15,7 @@ Deno.serve(
       patch.held_outside_halt = Math.min(body.held_outside, s.capacity);
       patch.held_outside_date = today;
     }
+    if (!Object.keys(patch).length) throw new HttpError(400, 'invalid_input', 'Nothing to change.');
     const out = must(await db.from('spots').update(patch).eq('id', s.id).select('full_today_date, held_outside_halt, held_outside_date').single());
     return out;
   }),

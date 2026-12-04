@@ -71,6 +71,7 @@
     "typecheck": "tsc --noEmit",
     "eval": "node scripts/run-eval.mjs",
     "demo:reset": "node scripts/demo-data.mjs",
+    "demo:refresh": "node --env-file=.env scripts/demo-refresh.mjs",
     "policies": "node scripts/build-policies.mjs",
     "seed": "node scripts/seed.mjs",
     "tags": "node scripts/build-tag-sheet.mjs",

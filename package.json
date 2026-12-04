@@ -81,7 +81,8 @@
     "teams:check": "node --env-file=.env scripts/teams-check.mjs",
     "update:android": "node --env-file=.env scripts/publish-update.mjs android",
     "update:ios": "node --env-file=.env scripts/publish-update.mjs ios",
-    "android:apk": "sh scripts/android-apk.sh"
+    "android:apk": "sh scripts/android-apk.sh",
+    "auth:template": "node scripts/set-email-template.mjs"
   },
   "private": true,
   "engines": {

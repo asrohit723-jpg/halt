@@ -3,13 +3,13 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { Banner, Button, EmptyState, IconButton, KV, LinkText, Rating, Row, Screen, Section, Small, SpotPhoto, Toggle } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
-import { useProfile } from '@/lib/auth';
+import { useAuth, useProfile } from '@/lib/auth';
 import { durationMin, money, moneyWithApprox, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
 import { isPreview } from '@/lib/preview';
@@ -18,8 +18,9 @@ import { useApp } from '@/lib/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
 import { coinsFor, taxPortion } from '@shared/pricing.ts';
+import GuestPrompt from '@/components/GuestPrompt';
 
-export default function Reserve() {
+function Reserve() {
   const { t } = useTranslation();
   const { draft } = useApp();
   const plan = draft.plan as PlanResult | null;
@@ -122,7 +123,7 @@ export default function Reserve() {
       }>
       <Stack.Screen options={{ headerShown: false }} />
       <Row style={{ gap: space.lg, alignItems: 'center' }}>
-        <SpotPhoto uri={card.storefront_url} spotType={card.type} height={96} style={{ width: 110 }} />
+        <SpotPhoto uri={card.storefront_url} seed={card.id} spotType={card.type} height={96} style={{ width: 110 }} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={type.h3} numberOfLines={2}>
             {card.name}
@@ -240,4 +241,19 @@ function PayOption({
       <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.ink : colors.borderStrong} />
     </Pressable>
   );
+}
+
+/** Guests see a sign-in prompt here; everything else needs an account. */
+export default function ReserveScreen() {
+  const { session } = useAuth();
+  const { t } = useTranslation();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  if (!session)
+    return (
+      <Screen>
+        <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} />
+        <GuestPrompt icon="lock-closed-outline" title={t('explore.guestBookTitle')} text={t('explore.guestBookText')} next={`/reserve/${id}`} />
+      </Screen>
+    );
+  return <Reserve />;
 }

@@ -65,7 +65,7 @@ export default function SpotCard({
     <View style={{ marginBottom: space.xxl }}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={c.name}>
         {/* A real photo gets room; a spot without one gets a short tinted strip instead of a big empty box. */}
-        <SpotPhoto uri={c.storefront_url} spotType={c.type} height={c.storefront_url ? 230 : 132} badge={badge} />
+        <SpotPhoto uri={c.storefront_url} seed={c.id} spotType={c.type} height={210} badge={badge} />
         <View style={{ marginTop: space.md, gap: 2 }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>

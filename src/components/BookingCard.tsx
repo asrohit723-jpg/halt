@@ -19,7 +19,7 @@ export default function BookingCard({ b, style }: { b: Booking; style?: object }
     <PressCard onPress={() => router.push(`/booking/${b.id}`)} style={[{ marginBottom: space.lg }, style]} testID="booking-card">
       <Row style={{ alignItems: 'stretch', gap: 0 }}>
         {/* Stretches to the card's full height, so no strip shows under the photo. */}
-        <SpotPhoto spotType={b.spots.type} rounded={false} style={{ width: 96, height: undefined, minHeight: 104, alignSelf: 'stretch' }} />
+        <SpotPhoto seed={b.spot_id} spotType={b.spots.type} rounded={false} style={{ width: 96, height: undefined, minHeight: 104, alignSelf: 'stretch' }} />
         <View style={{ flex: 1, padding: space.md, paddingLeft: space.lg, gap: 4, justifyContent: 'center' }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>

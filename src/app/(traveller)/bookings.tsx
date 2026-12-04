@@ -6,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 
 import BookingCard from '@/components/BookingCard';
 import PreviewBanner from '@/components/PreviewBanner';
-import { Button, EmptyState, ErrorState, Hero, SkeletonList, Small, SpotPhoto } from '@/components/ui';
+import { Button, EmptyState, ErrorState, Hero, Screen, SkeletonList, Small, SpotPhoto } from '@/components/ui';
 import { dateTime, money } from '@/lib/format';
 import { useMyBookings, type Booking } from '@/lib/queries';
 import { colors, space, type } from '@/lib/theme';
+import GuestPrompt from '@/components/GuestPrompt';
+import { useAuth } from '@/lib/auth';
 
 const ACTIVE = ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay', 'payment_failed'];
 
@@ -20,7 +22,7 @@ function Past({ b }: { b: Booking }) {
       onPress={() => router.push(`/booking/${b.id}`)}
       accessibilityRole="button"
       style={({ pressed }) => ({ flexDirection: 'row', gap: space.lg, alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
-      <SpotPhoto spotType={b.spots.type} height={56} style={{ width: 56 }} />
+      <SpotPhoto seed={b.spot_id} spotType={b.spots.type} height={56} style={{ width: 56 }} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={type.h3} numberOfLines={1}>
           {b.spots.name}
@@ -36,7 +38,7 @@ function Past({ b }: { b: Booking }) {
   );
 }
 
-export default function Bookings() {
+function Bookings() {
   const { t } = useTranslation();
   const q = useMyBookings();
   const all = q.data ?? [];
@@ -70,4 +72,17 @@ export default function Bookings() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** Guests see a sign-in prompt here; everything else needs an account. */
+export default function BookingsScreen() {
+  const { session } = useAuth();
+  const { t } = useTranslation();
+  if (!session)
+    return (
+      <Screen>
+        <GuestPrompt icon="briefcase-outline" title={t('explore.guestBookingsTitle')} text={t('explore.guestBookingsText')} />
+      </Screen>
+    );
+  return <Bookings />;
 }

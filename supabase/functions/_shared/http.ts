@@ -37,7 +37,7 @@ export interface Ctx<B> {
   ip: string;
 }
 
-type AuthMode = 'user' | 'none';
+type AuthMode = 'user' | 'none' | 'optional'; // optional: signed-in user if there is one, else a guest
 
 /** Maps "HALT:code" exceptions raised by Postgres functions to HTTP errors. */
 export function fromDbError(e: { message?: string } | null | undefined): HttpError {
@@ -84,6 +84,14 @@ export function handler<S extends z.ZodRawShape>(
         if (error || !data.user) throw new HttpError(401, 'unauthorized');
         user = data.user;
         userId = user.id;
+      } else if (opts.auth === 'optional') {
+        const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+        // The app sends the public anon key when nobody is signed in; that is not a user.
+        const { data } = token ? await db.auth.getUser(token).catch(() => ({ data: { user: null } })) : { data: { user: null } };
+        if (data.user) {
+          user = data.user;
+          userId = user.id;
+        }
       }
       let raw: unknown = {};
       try {

@@ -17,7 +17,8 @@ export default function Index() {
       </View>
     );
   }
-  if (!session) return <Redirect href="/sign-in" />;
+  // Guests browse and search first; they sign in when they book.
+  if (!session) return <Redirect href="/(traveller)/home" />;
   const m = profile.data?.last_mode ?? mode;
   return <Redirect href={m === 'host' ? '/(host)/today' : '/(traveller)/home'} />;
 }

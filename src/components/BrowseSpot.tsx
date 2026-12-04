@@ -101,7 +101,7 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
     <Screen edges={[]} padded={false} footer={footer} bleed={insets.top + 240}>
       <Stack.Screen options={{ headerShown: false }} />
       <View>
-        <SpotPhoto spotType={s.type} height={insets.top + 240} rounded={false} style={{ paddingTop: insets.top }} />
+        <SpotPhoto seed={s.id} spotType={s.type} height={insets.top + 240} rounded={false} style={{ paddingTop: insets.top }} />
         <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + space.sm, left: space.lg }} />
       </View>
 

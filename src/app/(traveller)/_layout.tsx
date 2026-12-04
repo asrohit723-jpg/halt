@@ -1,16 +1,13 @@
 import { Platform } from 'react-native';
-import { Redirect, Tabs } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useTranslation } from 'react-i18next';
 
 import { tabIcon, tabScreenOptions } from '@/components/tabOptions';
-import { useAuth } from '@/lib/auth';
 import { colors } from '@/lib/theme';
 
 export default function TravellerTabs() {
   const { t } = useTranslation();
-  const { session, ready } = useAuth();
-  if (ready && !session) return <Redirect href="/sign-in" />;
   // iPhone: the system tab bar, which iOS 26 draws as floating Liquid Glass and shrinks on scroll.
   if (Platform.OS === 'ios') {
     return (

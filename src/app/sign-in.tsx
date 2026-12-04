@@ -1,7 +1,7 @@
 import { ComponentRef, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +26,9 @@ const MIN_PASSWORD = 8;
 export default function SignIn() {
   const { t } = useTranslation();
   const { session } = useAuth();
+  // Where to go after signing in (for example back to checkout); Home otherwise.
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const dest = (next && next.startsWith('/') ? next : '/') as '/';
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
@@ -39,7 +42,7 @@ export default function SignIn() {
   const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  if (session) return <Redirect href="/" />;
+  if (session) return <Redirect href={dest} />;
 
   function switchMode(m: Mode) {
     setMode(m);
@@ -66,23 +69,35 @@ export default function SignIn() {
     setBusy(true);
     try {
       if (mode === 'signin') {
-        const { error: err } = await supabase.auth.signInWithPassword({ email: e, password });
+        const { error: err } = await supabase.auth.signInWithPassword({
+          email: e,
+          password,
+        });
         if (err) return setError(/invalid login|credentials/i.test(err.message) ? t('auth.badCredentials') : err.message);
-        return router.replace('/');
+        return router.replace(dest);
       }
       const { data, error: err } = await supabase.auth.signUp({
         email: e,
         password,
-        options: { data: { name: name.trim(), terms_accepted: true, language: i18n.language } },
+        options: {
+          data: {
+            name: name.trim(),
+            terms_accepted: true,
+            language: i18n.language,
+          },
+        },
       });
       if (err) return setError(/registered|exists/i.test(err.message) ? t('auth.exists') : err.message);
       // An email that already has an account comes back with no identities and no session.
       if (!data.session && (data.user?.identities?.length ?? 0) === 0) return setError(t('auth.exists'));
       if (!data.session) {
-        const again = await supabase.auth.signInWithPassword({ email: e, password });
+        const again = await supabase.auth.signInWithPassword({
+          email: e,
+          password,
+        });
         if (again.error) return setError(again.error.message);
       }
-      router.replace('/');
+      router.replace(dest);
     } catch (err: any) {
       setError(err?.message ?? t('common.offline'));
     } finally {
@@ -105,46 +120,137 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.accent }}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1 }}
-        {...keyboardScrollProps}
-        showsVerticalScrollIndicator={false}
-        style={{ backgroundColor: colors.accent }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} {...keyboardScrollProps} showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.accent }}>
         {/* Brand header */}
-        <View style={{ paddingTop: insets.top + space.md, paddingHorizontal: space.xl, paddingBottom: space.xxxl + space.lg, overflow: 'hidden' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)', top: -80, right: -70 }} />
-          <View pointerEvents="none" style={{ position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -40, left: -60 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View
+          style={{
+            paddingTop: insets.top + space.md,
+            paddingHorizontal: space.xl,
+            paddingBottom: space.xxxl + space.lg,
+            overflow: 'hidden',
+          }}>
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 260,
+              height: 260,
+              borderRadius: 130,
+              backgroundColor: 'rgba(255,255,255,0.08)',
+              top: -80,
+              right: -70,
+            }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 180,
+              height: 180,
+              borderRadius: 90,
+              backgroundColor: 'rgba(255,255,255,0.06)',
+              bottom: -40,
+              left: -60,
+            }}
+          />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <HaltLogo size={42} inverted />
-              <Text style={{ fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: -0.5 }}>halt</Text>
+              <Text
+                style={{
+                  fontSize: 30,
+                  fontWeight: '800',
+                  color: '#fff',
+                  letterSpacing: -0.5,
+                }}>
+                halt
+              </Text>
             </View>
-            <Pressable
-              onPress={nextLanguage}
-              accessibilityRole="button"
-              accessibilityLabel={t('profile.language')}
-              hitSlop={8}
-              style={({ pressed }) => ({
+            <View
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 12,
-                minHeight: 36,
-                borderRadius: radius.pill,
-                backgroundColor: pressed ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.18)',
-              })}>
-              <Ionicons name="language" size={16} color="#fff" />
-              <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{langLabel}</Text>
-            </Pressable>
+                gap: space.sm,
+              }}>
+              {
+                <Pressable
+                  onPress={() => (router.canGoBack() ? router.back() : router.replace('/(traveller)/home'))}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  style={({ pressed }) => ({
+                    paddingHorizontal: 12,
+                    minHeight: 36,
+                    justifyContent: 'center',
+                    borderRadius: radius.pill,
+                    backgroundColor: pressed ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.18)',
+                  })}>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{t('explore.notNow')}</Text>
+                </Pressable>
+              }
+              <Pressable
+                onPress={nextLanguage}
+                accessibilityRole="button"
+                accessibilityLabel={t('profile.language')}
+                hitSlop={8}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  minHeight: 36,
+                  borderRadius: radius.pill,
+                  backgroundColor: pressed ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.18)',
+                })}>
+                <Ionicons name="language" size={16} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '600', fontSize: 14 }}>{langLabel}</Text>
+              </Pressable>
+            </View>
           </View>
-          <Text style={{ color: '#fff', fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5, marginTop: space.xl }}>{t('auth.tagline')}</Text>
-          <View style={{ gap: 10, marginTop: space.lg, display: mode === 'signup' ? 'none' : 'flex' }}>
+          <Text
+            style={{
+              color: '#fff',
+              fontSize: 30,
+              lineHeight: 36,
+              fontWeight: '800',
+              letterSpacing: -0.5,
+              marginTop: space.xl,
+            }}>
+            {t('auth.tagline')}
+          </Text>
+          <View
+            style={{
+              gap: 10,
+              marginTop: space.lg,
+              display: mode === 'signup' ? 'none' : 'flex',
+            }}>
             {reasons.map((r) => (
               <View key={r.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
                   <Ionicons name={r.icon} size={15} color="#fff" />
                 </View>
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '500', flex: 1, opacity: 0.95 }}>{r.text}</Text>
+                <Text
+                  style={{
+                    color: '#fff',
+                    fontSize: 15,
+                    fontWeight: '500',
+                    flex: 1,
+                    opacity: 0.95,
+                  }}>
+                  {r.text}
+                </Text>
               </View>
             ))}
           </View>
@@ -228,11 +334,7 @@ export default function SignIn() {
               ref={passwordRef}
               testID="password"
               right={
-                <Pressable
-                  onPress={() => setShowPw(!showPw)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={showPw ? t('auth.hidePassword') : t('auth.showPassword')}>
+                <Pressable onPress={() => setShowPw(!showPw)} hitSlop={10} accessibilityRole="button" accessibilityLabel={showPw ? t('auth.hidePassword') : t('auth.showPassword')}>
                   <Ionicons name={showPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
                 </Pressable>
               }
@@ -243,7 +345,13 @@ export default function SignIn() {
                 onPress={() => setAgree(!agree)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: agree }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TAP, marginBottom: space.sm }}>
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  minHeight: MIN_TAP,
+                  marginBottom: space.sm,
+                }}>
                 <View
                   style={{
                     width: 24,
@@ -257,7 +365,13 @@ export default function SignIn() {
                   }}>
                   {agree ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
                 </View>
-                <Text style={{ fontSize: 14, color: colors.text, flex: 1, lineHeight: 20 }}>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    color: colors.text,
+                    flex: 1,
+                    lineHeight: 20,
+                  }}>
                   {t('auth.agree')}{' '}
                   <Text style={{ fontWeight: '700', color: colors.accent }} onPress={() => router.push('/legal/terms')}>
                     {t('auth.terms')}
@@ -279,7 +393,15 @@ export default function SignIn() {
               style={{ marginTop: space.md, borderRadius: radius.md }}
             />
 
-            <Pressable onPress={() => switchMode(mode === 'signin' ? 'signup' : 'signin')} accessibilityRole="button" style={{ minHeight: MIN_TAP, alignItems: 'center', justifyContent: 'center', marginTop: space.sm }}>
+            <Pressable
+              onPress={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+              accessibilityRole="button"
+              style={{
+                minHeight: MIN_TAP,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginTop: space.sm,
+              }}>
               <Text style={{ fontSize: 15, color: colors.muted }}>
                 {mode === 'signin' ? t('auth.newHere') : t('auth.haveAccount')}{' '}
                 <Text style={{ color: colors.accent, fontWeight: '700' }}>{mode === 'signin' ? t('auth.createAccountCta') : t('auth.signIn')}</Text>
@@ -298,7 +420,17 @@ export default function SignIn() {
         </View>
       </ScrollView>
       {/* Keeps the clock readable when the form scrolls under it. */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.accent }} />
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top,
+          backgroundColor: colors.accent,
+        }}
+      />
     </View>
   );
 }

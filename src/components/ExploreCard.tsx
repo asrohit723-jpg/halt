@@ -1,0 +1,134 @@
+// Spot cards for browsing: a big photo card for the Explore list (Airbnb style) and a compact card
+// for the map's carousel. Both show rating, distance, whether it's open now and the price per bag.
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
+
+import { money, time } from '@/lib/format';
+import type { NearbySpot } from '@/lib/nearby';
+import { useMarkets } from '@/lib/queries';
+import { stockPhoto } from '@/lib/stockPhotos';
+import { colors, radius, shadow, space, TYPE_TINT } from '@/lib/theme';
+
+export function spotStatus(s: NearbySpot, t: TFunction) {
+  if (s.open) return s.is24h || s.closesAt == null ? t('explore.open24') : t('explore.openUntil', { time: time(s.closesAt, s.timezone) });
+  return s.opensAt ? t('explore.opensAt', { time: time(s.opensAt, s.timezone) }) : t('explore.closedToday');
+}
+
+/** "₹49 for 2 h" for a market, from its first-block price. */
+export function usePriceLabel() {
+  const { t } = useTranslation();
+  const markets = useMarkets();
+  return (code: string) => {
+    const m = (markets.data ?? []).find((x) => x.code === code);
+    return m ? t('explore.from', { price: money(m.first_block_price, m.currency), hours: m.first_block_hours ?? 2 }) : null;
+  };
+}
+
+const where = (s: NearbySpot, t: TFunction) =>
+  [t(`spotType.${s.type}`), s.km != null ? t('explore.km', { km: s.km < 10 ? s.km.toFixed(1) : Math.round(s.km) }) : null, s.landmark].filter(Boolean).join(' · ');
+
+const favourite = (s: NearbySpot) => s.rating >= 4.6 && s.reviews >= 15;
+
+/** Explore list card: photo with badges, then name, rating, place and price. */
+export default function ExploreCard({ s, price, onPress }: { s: NearbySpot; price: string | null; onPress: () => void }) {
+  const { t } = useTranslation();
+  const tint = TYPE_TINT[s.type] ?? TYPE_TINT.other;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${s.name}, ${spotStatus(s, t)}`} style={({ pressed }) => [styles.card, pressed && { transform: [{ scale: 0.985 }] }]}>
+      <View style={[styles.photo, { backgroundColor: tint.bg }]}>
+        <Image source={{ uri: stockPhoto(s.id, s.type) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} cachePolicy="memory-disk" />
+        {s.featured || favourite(s) ? (
+          <View style={styles.badge}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{favourite(s) ? t('explore.guestFav') : t('explore.featured')}</Text>
+          </View>
+        ) : null}
+        <View style={styles.status}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: s.open ? '#34C759' : '#FF6B6B' }} />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }} numberOfLines={1}>
+            {s.open ? t('explore.openNow') : spotStatus(s, t)}
+          </Text>
+        </View>
+      </View>
+      <View style={{ paddingTop: space.md, gap: 3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+            {s.name}
+          </Text>
+          {s.reviews ? (
+            <Text style={{ fontSize: 15, fontWeight: '600', color: colors.text }}>
+              ★ {s.rating.toFixed(1)} <Text style={{ color: colors.muted, fontWeight: '400' }}>({s.reviews})</Text>
+            </Text>
+          ) : null}
+        </View>
+        <Text style={{ fontSize: 15, color: colors.muted }} numberOfLines={1}>
+          {where(s, t)}
+        </Text>
+        <Text style={{ fontSize: 14, color: s.open ? colors.success : colors.muted, fontWeight: '600' }} numberOfLines={1}>
+          {spotStatus(s, t)}
+        </Text>
+        {price ? (
+          <Text style={{ fontSize: 16, color: colors.text, marginTop: 4 }}>
+            <Text style={{ fontWeight: '700', textDecorationLine: 'underline' }}>{price}</Text> · {t('explore.perBag')}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Map carousel card: small photo on the left, the essentials on the right. */
+export function MapCard({ s, price, onPress, width }: { s: NearbySpot; price: string | null; onPress: () => void; width: number }) {
+  const { t } = useTranslation();
+  const tint = TYPE_TINT[s.type] ?? TYPE_TINT.other;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.mapCard, shadow, { width }]}>
+      <View style={[styles.mapPhoto, { backgroundColor: tint.bg }]}>
+        <Image source={{ uri: stockPhoto(s.id, s.type) }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy="memory-disk" />
+      </View>
+      <View style={{ flex: 1, paddingVertical: space.md, paddingRight: space.md, gap: 2, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+          {s.name}
+        </Text>
+        {s.reviews ? (
+          <Text style={{ fontSize: 13, color: colors.text }}>
+            ★ {s.rating.toFixed(1)} <Text style={{ color: colors.muted }}>({s.reviews})</Text>
+          </Text>
+        ) : null}
+        <Text style={{ fontSize: 13, color: s.open ? colors.success : colors.muted, fontWeight: '600' }} numberOfLines={1}>
+          {spotStatus(s, t)}
+        </Text>
+        {price ? (
+          <Text style={{ fontSize: 14, color: colors.text, marginTop: 2 }} numberOfLines={1}>
+            <Text style={{ fontWeight: '700' }}>{price}</Text> · {t('explore.perBag')}
+          </Text>
+        ) : null}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.faint} style={{ alignSelf: 'center', marginRight: space.sm }} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { marginBottom: space.xl },
+  photo: { height: 210, borderRadius: 22, overflow: 'hidden' },
+  badge: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  status: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    maxWidth: '80%',
+  },
+  // No overflow clipping on the card itself: iOS would drop its shadow. The photo rounds its own corners.
+  mapCard: { flexDirection: 'row', gap: space.md, backgroundColor: colors.bg, borderRadius: 20, height: 120 },
+  mapPhoto: { width: 112, height: '100%', overflow: 'hidden', borderTopLeftRadius: 20, borderBottomLeftRadius: 20 },
+});

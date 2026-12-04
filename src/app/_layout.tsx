@@ -46,6 +46,7 @@ export default function RootLayout() {
             {/* These draw their own header; set here too so it's hidden while they load. */}
             <Stack.Screen name="plan/results" options={{ headerShown: false }} />
             <Stack.Screen name="spot/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="explore-map" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="reserve/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="booking/[id]" options={{ headerShown: false }} />
           </Stack>

@@ -85,7 +85,7 @@ export default function SpotDetail() {
     <Screen edges={[]} padded={false} footer={footer} bleed={insets.top + 260}>
       <Stack.Screen options={{ headerShown: false }} />
       <View>
-        <SpotPhoto uri={card.storefront_url} spotType={card.type} height={insets.top + 260} rounded={false} style={{ paddingTop: card.storefront_url ? 0 : insets.top }} />
+        <SpotPhoto uri={card.storefront_url} seed={card.id} spotType={card.type} height={insets.top + 260} rounded={false} style={{ paddingTop: card.storefront_url ? 0 : insets.top }} />
         <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} style={{ position: 'absolute', top: insets.top + space.sm, left: space.lg }} />
       </View>
 

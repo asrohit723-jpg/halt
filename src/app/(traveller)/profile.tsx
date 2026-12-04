@@ -18,10 +18,11 @@ import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, radius, space, type } from '@/lib/theme';
 import { appVersionLabel, checkForAppUpdate, restartApp } from '@/lib/updates';
+import GuestPrompt from '@/components/GuestPrompt';
 
 const CURRENCIES = ['INR', 'GBP', 'EUR', 'USD'];
 
-export default function Profile() {
+function Profile() {
   const { t } = useTranslation();
   const { session } = useAuth();
   const profile = useProfile();
@@ -162,4 +163,17 @@ export default function Profile() {
       </Modal>
     </View>
   );
+}
+
+/** Guests see a sign-in prompt here; everything else needs an account. */
+export default function ProfileScreen() {
+  const { session } = useAuth();
+  const { t } = useTranslation();
+  if (!session)
+    return (
+      <Screen>
+        <GuestPrompt icon="person-circle-outline" title={t('explore.guestProfileTitle')} text={t('explore.guestProfileText')} />
+      </Screen>
+    );
+  return <Profile />;
 }

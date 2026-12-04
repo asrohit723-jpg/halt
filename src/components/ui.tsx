@@ -21,6 +21,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next';
 
 import Glass, { hasLiquidGlass } from './Glass';
+import { stockPhoto } from '@/lib/stockPhotos';
 import { colors, MIN_TAP, radius, shadow, shadowSm, space, STATUS_TONE, Tone, toneColors, TYPE_TINT, type } from '@/lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -600,8 +601,11 @@ export function SpotPhoto({
   rounded = true,
   badge,
   style,
+  seed,
 }: {
   uri?: string | null;
+  /** The spot's id: without a host photo, show a stand-in photo of this kind of place. */
+  seed?: string;
   spotType?: string;
   height?: number | `${number}%`;
   rounded?: boolean;
@@ -609,8 +613,9 @@ export function SpotPhoto({
   style?: StyleProp<ViewStyle>;
 }) {
   const tint = TYPE_TINT[spotType] ?? TYPE_TINT.other;
+  if (!uri && seed) uri = stockPhoto(seed, spotType);
   return (
-    <View style={[{ height, borderRadius: rounded ? radius.md : 0, overflow: 'hidden', backgroundColor: tint.bg }, style]}>
+    <View style={[{ height, borderRadius: rounded ? radius.md : 0, overflow: 'hidden', backgroundColor: tint.bg }, style, uri ? { paddingTop: 0 } : null]}>
       {uri ? (
         <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" transition={150} />
       ) : (

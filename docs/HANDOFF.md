@@ -27,6 +27,7 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
   - Tested on an Android 15 emulator: the update applied without a reinstall.
 - **Android APK:** `npm run android:apk` builds it locally (Java 17 + Android SDK in Homebrew paths) and uploads `apk/halt-latest.apk` plus a QR code. Guide: `docs/INSTALL-ANDROID.md`.
 - **iPhone:** free Apple ID install with `npm run ios:device` (`docs/INSTALL-IOS.md`). **Don't install to the owner's iPhone unless they ask.**
+- **Explore and guests:** Home is Airbnb style: search sheet (Where, When, Bags, or Ask Halt AI), category chips, map preview, full-screen map (`/explore-map`: locate me, zoom, card carousel) and photo cards. Spots without a host photo show a stand-in photo of their type (`src/lib/stockPhotos.ts`, free Unsplash images). Guests can browse and search without an account; Bookings, Profile and checkout ask them to sign in (`GuestPrompt`, sign-in returns to `next`). This needs migration `…11_guest_browse.sql` and the `plan` function (now accepts guests, rate-limited per IP) deployed.
 
 ## Demo data
 
@@ -69,14 +70,14 @@ Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the pro
 
 ## Deploying changes
 
-- **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest is `20261204000010_meter_retry.sql` (`bags.meter_sent_at`).
-- **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest changes are to `extend_booking`, `release_bag` and `scheduler`, via `_shared/booking.ts`, `_shared/teams.ts` and `_shared/stripe.ts`.
+- **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest is `20261205000011_guest_browse.sql` (guests can read approved spots, hours and reviews).
+- **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest change is to `plan` (guests can search), via `_shared/http.ts` (`auth: 'optional'`).
 - **App code only:** `npm run update:android -- "message"` (over the air). Native changes need a new APK (`npm run android:apk`).
 - The project owner runs the first two in their own terminal.
 
 ## Open items
 
-1. **Tonight:** the owner's iPhone has a Release build installed with a free Apple ID (`npm run ios:device`, `docs/INSTALL-IOS.md` A; app ID `com.haltconcierge.app`). Re-run it after code changes and every 7 days. Test camera scanning on the real phone. The owner chose **not** to use an Expo account, so Expo Go and over-the-air updates are not set up. Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).
+1. **Tonight:** the owner's iPhone has a Release build installed with a free Apple ID (`npm run ios:device`, `docs/INSTALL-IOS.md` A; app ID `com.haltconcierge.app`). Re-run it after code changes and every 7 days. Test camera scanning on the real phone. The owner chose **not** to use an Expo account; over-the-air updates come from Halt's own `app_update` function (`npm run update:ios`). Print the bag tags (`npm run tags`, then open `scripts/print-tags.html`).
 2. **Optional:** an Android APK (`npx eas-cli@latest build -p android --profile preview`); re-run the planner eval (`EVAL_GAP_MS=20000 npm run eval`) and update the pass rate in the README.
 3. **After the demo:** Stripe Connect payouts to cafés; TestFlight for other iPhones (needs the Apple Developer Program); rotate `CRON_SECRET`; consider deleting the `anna@demo.halt.app` account once the eval no longer needs it.
 

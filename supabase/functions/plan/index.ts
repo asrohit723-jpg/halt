@@ -37,8 +37,10 @@ const shape = {
 };
 
 Deno.serve(
-  handler({ name: 'plan', shape, mutating: false }, async ({ body, user, db }) => {
-    await rateLimit(db, `plan:${user.id}`, 10, 60);
+  // Guests can search too (they sign in to book); they are limited per address instead of per user.
+  handler({ name: 'plan', shape, mutating: false, auth: 'optional' }, async ({ body, user, db, ip }) => {
+    if (user) await rateLimit(db, `plan:${user.id}`, 10, 60);
+    else await rateLimit(db, `plan:ip:${ip}`, 6, 60);
     const now = Date.now();
     const sentence = cleanUserText(body.sentence, 500);
     const f = body.fields ?? {};
@@ -180,7 +182,7 @@ Deno.serve(
       ai: { understand: understandOutcome, decide: d.outcome, maps: mapsProvider() },
     };
     await db.from('plan_cache').upsert(
-      { key: cacheKey, user_id: user.id, value: result, expires_at: new Date(now + 10 * 60_000).toISOString() },
+      { key: cacheKey, user_id: user?.id ?? null, value: result, expires_at: new Date(now + 10 * 60_000).toISOString() },
       { onConflict: 'key' },
     );
     return result;

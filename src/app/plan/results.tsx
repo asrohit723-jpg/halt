@@ -48,7 +48,10 @@ export default function Results() {
               {plan.parsed.departure.name}
             </Text>
             <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
-              {time(plan.parsed.departure_at, plan.market.timezone)} · {t(`transport.${plan.parsed.transport}`)} · {t('common.bags', { count: plan.parsed.bags })}
+              {plan.parsed.transport === 'other' // a place-and-time search: show the pick-up time, not a departure
+                ? `${t('explore.pickupBy')} ${time(plan.breakdown.collect_by, plan.market.timezone)}`
+                : `${time(plan.parsed.departure_at, plan.market.timezone)} · ${t(`transport.${plan.parsed.transport}`)}`}{' '}
+              · {t('common.bags', { count: plan.parsed.bags })}
             </Text>
           </Glass>
         </Pressable>

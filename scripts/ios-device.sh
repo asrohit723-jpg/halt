@@ -11,7 +11,7 @@ export LANG=en_US.UTF-8
 TEAM=${APPLE_TEAM_ID:-$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | awk '/teamID/ {gsub(/[ ;"]/,"",$3); print $3; exit}')}
 [ -n "$TEAM" ] || { echo "No Apple ID in Xcode. Add one: Xcode → Settings → Apple Accounts." >&2; exit 1; }
 
-UDID=${IPHONE_UDID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /connected|available/ {for(i=1;i<=NF;i++) if($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}
+UDID=${IPHONE_UDID:-$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /iPhone|iPad/ && /connected|available/ {for(i=1;i<=NF;i++) if($i ~ /^[0-9A-F]{8}-[0-9A-F]{16}$/) {print $i; exit}}')}
 [ -n "$UDID" ] || { echo "No iPhone found. Plug it in, unlock it and tap Trust." >&2; exit 1; }
 
 echo "› Regenerating ios/ for a free Apple ID (no Push Notifications capability)"

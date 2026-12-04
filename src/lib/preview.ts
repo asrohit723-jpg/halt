@@ -59,6 +59,7 @@ const S = {
   santhome: spot('s-santhome', 'Santhome Guest House', 'hotel', 13.033, 80.278),
   mylapore: spot('s-mylapore', 'Mylapore Filter Coffee House', 'cafe', 13.0345, 80.2685),
   airport: spot('s-airport', 'Airport Transit Inn', 'hotel', 12.9905, 80.175, { is_24h: true }),
+  tiffin: spot('s-tiffin', 'Marina Tiffin Room', 'restaurant', 13.0498, 80.2771, { landmark: 'Behind the aquarium bus stop' }),
 };
 
 const collect = now + 6 * H;
@@ -112,9 +113,39 @@ export const PREVIEW_PLAN = {
   last_stop: { name: 'Marina beach' },
   relaxed: false,
   results: { near_departure: nd, near_last_stop: nls },
-  all: [beachCard, ...nls, ...nd.slice(0, 1)],
+  all: [
+    beachCard,
+    ...nls,
+    ...nd.slice(0, 1),
+    card(S.mylapore, { rating_avg: 4.7, rating_count: 41, is_featured: false, ai_summary: 'Bags go in a back room; the filter coffee is worth the stop.', price: 29800, free_slots: 8, closes_at: now + 9 * H, to_departure_min: 44, from_last_stop_min: 12, detour_min: 7, reasons: [] }),
+    card(S.tiffin, { rating_avg: 4.5, rating_count: 19, is_featured: false, ai_summary: 'Quick, friendly and right by the beach road.', price: 29800, free_slots: 12, closes_at: now + 8 * H, to_departure_min: 52, from_last_stop_min: 5, detour_min: 3, reasons: [] }),
+  ],
   ai: { understand: 'preview', decide: 'preview', maps: 'openstreetmap' },
 };
+
+const daily = (opens: string, closes: string) => [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, opens, closes }));
+const rated = (s: any, rating_avg: number, rating_count: number, spot_hours: any[], extra: Record<string, any> = {}) => ({
+  ...s,
+  rating_avg,
+  rating_count,
+  is_featured: false,
+  ai_summary: null,
+  closed_today_date: null,
+  full_today_date: null,
+  spot_hours,
+  ...extra,
+});
+
+/** Spots shown on Home's map and "near you" list in preview mode. */
+export const PREVIEW_NEARBY = [
+  rated(S.marina, 4.8, 34, daily('07:00', '24:00'), { is_featured: true, ai_summary: 'Careful with bags, friendly staff and great coffee.' }),
+  rated(S.seaview, 4.6, 22, daily('00:00', '24:00'), { ai_summary: 'Open all night; staff keep bags in a locked room.' }),
+  rated(S.mylapore, 4.7, 41, daily('06:30', '21:30'), { ai_summary: 'Bags go in a back room; the filter coffee is worth the stop.' }),
+  rated(S.tiffin, 4.5, 19, daily('07:00', '22:30'), { ai_summary: 'Quick, friendly and right by the beach road.' }),
+  rated(S.beach, 4.4, 12, daily('08:00', '21:00'), { ai_summary: 'Friendly and easy to find near the lighthouse.' }),
+  rated(S.santhome, 4.4, 8, daily('06:00', '23:00')),
+  rated(S.airport, 4.2, 18, daily('00:00', '24:00'), { ai_summary: 'Easy to find; staff keep bags behind the desk.' }),
+];
 
 const bag = (bookingId: string, n: number, tag: string, desc: string, inAt: number, out?: number) => ({
   id: `${bookingId}-bag${n}`,
@@ -272,7 +303,8 @@ export async function previewFn(name: string, body: any): Promise<any> {
   await new Promise((r) => setTimeout(r, name === 'plan' ? 1400 : 350));
   switch (name) {
     case 'plan':
-      return PREVIEW_PLAN;
+      // Keep the bag count the traveller chose (Book here on a spot, or the form).
+      return body?.fields?.bags ? { ...PREVIEW_PLAN, parsed: { ...PREVIEW_PLAN.parsed, bags: body.fields.bags } } : PREVIEW_PLAN;
     case 'booking_qr':
       return { qr: `halt:b:${body.booking_id}.preview`, booking_code: PREVIEW_BOOKINGS.find((b) => b.id === body.booking_id)?.booking_code ?? 'K7M2QX' };
     case 'issue_pickup_code':

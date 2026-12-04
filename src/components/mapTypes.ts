@@ -15,6 +15,8 @@ export interface MapProps {
   onSelect?: (id: string) => void;
   selectedId?: string | null;
   rounded?: boolean;
+  /** Frame where most points are rather than all of them (iOS). */
+  focus?: boolean;
 }
 
 export const PIN_COLORS: Record<MapPoint['kind'], string> = {
@@ -29,7 +31,7 @@ export function pinHtml(p: MapPoint, selected = false) {
   if (p.pill) {
     const bg = selected ? '#222222' : '#ffffff';
     const fg = selected ? '#ffffff' : '#222222';
-    return `<div style="transform:translate(-50%,-50%);display:inline-block;background:${bg};color:${fg};font:700 13px -apple-system,system-ui,sans-serif;padding:6px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap">${p.pill}</div>`;
+    return `<div style="transform:translate(-50%,-50%);display:inline-block;background:${bg};color:${fg};font:700 12px -apple-system,system-ui,sans-serif;padding:4px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap">${p.pill}</div>`;
   }
   const icon = p.kind === 'departure' ? '✈' : p.kind === 'stop' ? '●' : p.rank ? String(p.rank) : '';
   return `<div style="transform:translate(-50%,-50%);width:30px;height:30px;border-radius:15px;background:${PIN_COLORS[p.kind]};color:#fff;display:flex;align-items:center;justify-content:center;font:700 13px -apple-system,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)">${icon}</div>`;

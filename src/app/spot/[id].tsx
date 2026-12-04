@@ -5,9 +5,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import BrowseSpot from '@/components/BrowseSpot';
 import Map from '@/components/Map';
 import { reasonLine } from '@/components/SpotCard';
-import { Avatar, Banner, Button, EmptyState, Feature, IconButton, Rating, Row, Screen, Section, SkeletonList, SpotPhoto, StickyBar } from '@/components/ui';
+import { Avatar, Banner, Button, Feature, IconButton, Rating, Row, Screen, Section, SkeletonList, SpotPhoto, StickyBar } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
 import { approxOnly, dateTime, money, time } from '@/lib/format';
 import type { PlanResult, SpotCardData } from '@/lib/planner';
@@ -21,7 +22,7 @@ const WARN_MIN = 90; // see DECISIONS.md: warn when a spot closes less than 90 m
 const MIN_SLACK = 30;
 
 export default function SpotDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, browse } = useLocalSearchParams<{ id: string; browse?: string }>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { draft, setDraft } = useApp();
@@ -42,13 +43,8 @@ export default function SpotDetail() {
     },
   });
 
-  if (!plan || !card) {
-    return (
-      <Screen>
-        <EmptyState text={t('results.none')} />
-      </Screen>
-    );
-  }
+  // Opened from Home's map or list (or with no plan yet): browse the spot and book from there.
+  if (browse === '1' || !plan || !card) return <BrowseSpot id={id!} reviews={reviews.data ?? []} reviewsLoading={reviews.isLoading} />;
   const tz = card.timezone;
   const ctx = { departure: plan.parsed.departure.name, lastStop: plan.last_stop?.name ?? null };
   const gapMin = card.closes_at ? (card.closes_at - card.collect_by) / 60_000 : Infinity;

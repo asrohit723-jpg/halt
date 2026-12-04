@@ -42,6 +42,12 @@ export default function RootLayout() {
             <Stack.Screen name="(traveller)" options={{ headerShown: false }} />
             <Stack.Screen name="(host)" options={{ headerShown: false }} />
             <Stack.Screen name="pickup/[id]" options={{ presentation: 'modal', title: t('booking.pickupTitle') }} />
+            <Stack.Screen name="plan/new" options={{ presentation: 'modal', headerShown: false }} />
+            {/* These draw their own header; set here too so it's hidden while they load. */}
+            <Stack.Screen name="plan/results" options={{ headerShown: false }} />
+            <Stack.Screen name="spot/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="reserve/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="booking/[id]" options={{ headerShown: false }} />
           </Stack>
           <UpdateWatcher />
         </AuthProvider>

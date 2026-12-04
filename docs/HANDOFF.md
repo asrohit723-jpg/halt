@@ -7,7 +7,7 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
 ## Dates
 
 - **Working build due:** Fri 4 Dec 2026, 9 PM IST.
-- **Demo:** Sat 5 Dec 2026, 10 AM IST. Run `npm run demo:reset` that morning before opening the app.
+- **Demo:** Sat 5 Dec 2026, 10 AM IST. The data is already laid out for 10 AM. If the time moves, run `npm run demo:refresh` (about a minute) rather than `demo:reset`, which overloads the hosted database. Script: `docs/DEMO.md`.
 
 ## What works today
 
@@ -59,7 +59,8 @@ npm run update:android -- "msg" # publish an over-the-air update (also update:io
 npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions
-npm run demo:reset             # rebuild the owner's demo data
+npm run demo:reset             # rebuild the owner's demo data (slow; not on demo day)
+npm run demo:refresh           # re-time today's demo around now (or -- --at 10:00), add fresh requests
 npm run stripe:setup           # Teams: meter, product, metered price, webhook events (test mode, idempotent)
 npm run teams:check            # Teams: 2 bags × 6 h → meter → US$6.00 upcoming invoice (test mode)
 npx supabase db push --remote  # apply new migrations (project owner runs this)

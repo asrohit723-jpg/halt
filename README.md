@@ -99,9 +99,9 @@ Until the Supabase keys are in `.env`, the sign-in screen offers **Preview as a 
 
 ## Running the demo
 
-**Sign in:** passwordless. **Sign up** asks for a name, an email and the terms; **Sign in** asks for the email. Either way Supabase emails a one-time code and the app verifies it (`signInWithOtp` + `verifyOtp`). The email templates must contain `{{ .Token }}` (Supabase dashboard → Authentication → Emails → *Magic link* and *Confirm signup*). Supabase's built-in mailer only sends a few emails an hour; for more, add your own SMTP under Authentication → SMTP settings. Print tags with `npm run tags` and open `scripts/print-tags.html`.
+**Sign in:** email and password. **Sign up** asks for a name, an email, a password (at least 8 characters) and the terms; the account works straight away because email confirmation is turned off in the Supabase project (Authentication → Sign In / Providers → Email → *Confirm email* off), so no email is ever sent. Print tags with `npm run tags` and open `scripts/print-tags.html`.
 
-**Demo data, for one account only:** set `OWNER_EMAIL` in `.env` and run `npm run demo:reset` on demo morning and after every rehearsal, **before** opening the app. Nobody else gets demo data. It removes every demo booking in the database and rebuilds the stage for the owner's account (creating it if needed; sign in with the emailed code):
+**Demo data, for one account only:** set `OWNER_EMAIL` in `.env` and run `npm run demo:reset` on demo morning and after every rehearsal, **before** opening the app. Nobody else gets demo data. It removes every demo booking in the database and rebuilds the stage for the owner's account. **Sign up in the app with that email first**, then run the script; if the account does not exist yet, the script creates it without a password and says so:
 
 - **As a traveller:** 16 past trips in Chennai and London with bags, timelines, receipts and reviews, and a Halt Coins wallet (welcome bonus, a bought pack, 5 % rewards, two stays paid partly with coins).
 - **As a host:** the owner hosts Marina Café, with about three months of guests, reviews and payouts (paid, available, on hold), three guests storing bags today, guests arriving later, and no open requests, so the live booking is the one to accept.

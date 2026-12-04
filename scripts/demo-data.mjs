@@ -4,7 +4,7 @@
 //   1. Removes every demo booking in the database (bookings marked is_demo, with their bags, timeline,
 //      reviews, payments and earnings) and the owner's wallet history, so rehearsals start clean.
 //      Real bookings (is_demo = false) are never touched.
-//   2. Creates the owner's account if it does not exist yet (they sign in with an emailed code),
+//   2. Creates the owner's account if it does not exist yet (without a password: sign up in the app first instead),
 //      makes them the host of Marina Café, and marks their profile as a demo profile, so bookings they
 //      make while rehearsing are cleared by the next run.
 //   3. Owner as a traveller: 16 past trips in Chennai and London with bags, timelines, receipts,
@@ -76,7 +76,7 @@ if (!owner) {
     'create owner',
   );
   owner = created.user.id;
-  console.log(`✓ created the account ${OWNER} (sign in with the emailed code)`);
+  console.log(`✓ created the account ${OWNER} without a password: next time sign up in the app first, then run this script`);
 }
 const guestPool = users.filter((u) => /^reviewer\d+@demo\.halt\.app$/.test(u.email ?? '')).map((u) => u.id);
 if (guestPool.length === 0) {

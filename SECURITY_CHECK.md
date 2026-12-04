@@ -43,7 +43,7 @@ Each line of PRD section 10, with where it is implemented and how it was checked
 ## Abuse
 
 - [x] Rate limits: `plan` 10/min/user; Pay 3/min/user and 10/h/IP; 3 open `pending_payment` per user (in `reserve_booking`); new pickup codes 3/h; spot creation 1/day/user. *Code (`rate_hit`)*
-- [x] Supabase Auth sign-up rate limits and Stripe Radar default rules stay on (defaults, not changed). *Live*
+- [x] Supabase Auth sign-up rate limits stay on (defaults, not changed). Abuse protection is ours: per-user and per-IP limits on Checkout creation and at most 3 open pending payments per user (above). *Live*
 - [ ] Captcha on sign-up — P1, not built.
 - [x] User text in prompts is length-capped, link-stripped and wrapped as data; system instructions fixed on the server; AI output validated; AI never triggers payments, releases or writes. *Code*
 - [x] No names, phones or emails sent to AI providers; only bag photos (and anonymised candidate numbers, the traveller's sentence for one call, not stored). *Code*

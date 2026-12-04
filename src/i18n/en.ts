@@ -257,7 +257,7 @@ const en = {
     extendSub: "Pick a later collect-by time",
     collectorSub: "The host will see their name",
     cancelSub: "Free until your bags are stored",
-    creditsLine: "From Halt Credits",
+    creditsLine: "From Halt Coins",
     cardLine: "From card",
     title: 'Booking',
     notConfirmed: "The host hasn't confirmed yet. You can call them.",

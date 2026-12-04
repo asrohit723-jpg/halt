@@ -6,6 +6,15 @@ Halt is an AI bag concierge. A traveller types one sentence about their day ("2 
 
 One codebase runs on **iOS**, **Android** and the **web** (Expo SDK 58).
 
+## Who pays and how much
+
+- **Primary customer: international travellers.** Foreign tourists and business travellers with a gap between hotel checkout and departure. They pay by card in the city they visit. Launch cities are Chennai (INR) and London (GBP); every new city is a `markets` row.
+- **Price, per bag:**
+  - **Chennai:** ₹49 for the first 2 hours, then ₹25 an hour, capped at ₹199 a day (about US$2.40).
+  - **London:** £3 for the first 2 hours, then £1.50 an hour, capped at £9 a day.
+- **Business customer: Halt for Teams.** A company abroad whose staff travel subscribes once. Its staff store bags without paying each time, and the company gets one monthly invoice at US$0.50 per bag-hour.
+- All bookings, reviews and earnings in the demo are **simulated** data (`is_demo`), and all payments use Stripe test mode.
+
 ## Architecture in ten lines
 
 1. **App:** Expo + expo-router + TypeScript (`src/`). TanStack Query for server data, Zustand for small local state, i18next (`en`, `de`, `hi`, `ta`).
@@ -144,11 +153,13 @@ Safety rules stay in code: the AI chooses among candidates that already passed t
 | Checkout with manual capture | Hold at booking (`daily cap × bags × days`, max 3 days), exact usage charge at pickup |
 | Saved payment method | Extensions, overnight stays and overstays beyond the hold (off-session charge) |
 | Webhooks | Confirm bookings and reconcile every payment (signature verified with the async method, event IDs stored, forward-only) |
-| Customers | One per traveller; links holds, credits and usage |
-| Checkout (credit packs) | Prepaid top-ups |
+| Customers | One per traveller (and one per Teams company); named `HALT · …` with `metadata.app = halt` |
+| Checkout (Halt Coins packs) | Prepaid credit for Halt's own service |
 | Billing meters | Records every bag-hour as usage (`halt_bag_hours`) |
-| Radar (default rules) | Blocks card testing and fraud |
-| Connect (P1) | Pays the host's share, keeps our commission — not built yet; earnings stay in the in-app ledger |
+
+**Abuse protection** is our own: per-user (3 a minute) and per-IP (10 an hour) limits on Checkout creation, at most 3 open pending payments per user, and Supabase Auth sign-up limits.
+
+**Host payouts:** in the hackathon Halt is the seller. The traveller pays Halt for a storage service, and each host's share is tracked in Halt's ledger: on hold for 24 hours after pickup, then available. At launch we confirm the model with Stripe before paying hosts through the platform. The options are Connect where it is available to us, or paying hosts as Halt's contracted storage partners outside the customer payment flow. Connect is not built.
 
 **About Halt Coins:** the wallet is reward points, not the main way to pay. Card through Stripe Checkout is the default and always available. Travellers get 50 coins on sign-up and 5 % back in coins on what they pay by card, and can buy packs through Stripe Checkout (100 / 525 / 1100 coins). One coin is worth ₹1 in India and 1p in the UK (`markets.coin_value`). When a traveller picks **Halt Coins** at booking and the wallet covers the hold, the coins are held and no card is needed; otherwise the card hold is placed as usual and coins are used first at pickup. Unused coins return at pickup, and all held coins return on cancel, reject, expiry or no-show. Coins live in `credit_balances` / `credit_transactions` under the pseudo-currency `HLC`; every change goes through a locked SQL function (`hold_booking_coins`, `settle_booking_coins`, `refund_booking_coins`, `reward_booking_coins`). The café's share is the same whichever way the traveller pays.
 

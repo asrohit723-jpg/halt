@@ -17,13 +17,23 @@ export const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
 export const idem = (bookingId: string, action: string) => `halt:${bookingId}:${action}`;
 
-/** Creates or reuses the traveller's Stripe Customer. */
-export async function ensureCustomer(db: SupabaseClient, userId: string, email: string | undefined): Promise<string> {
+/** Every Stripe object Halt creates is named with this prefix (teams may share a sandbox account). */
+export const PREFIX = 'HALT · ';
+
+/**
+ * Creates or reuses the traveller's Stripe Customer. Synthetic details only: no email or name is sent,
+ * because the sandbox account may be shared with other teams. Checkout asks for an email if it needs one.
+ */
+export async function ensureCustomer(db: SupabaseClient, userId: string, _email?: string): Promise<string> {
   const { data: p } = await db.from('profiles').select('stripe_customer_id').eq('user_id', userId).single();
   if (p?.stripe_customer_id) return p.stripe_customer_id;
   const c = await stripe().customers.create(
-    { email, metadata: { halt_user_id: userId } },
-    { idempotencyKey: `halt:customer:${userId}` },
+    {
+      name: `${PREFIX}traveller ${userId.slice(0, 8)}`,
+      description: `${PREFIX}synthetic test customer for a Halt traveller`,
+      metadata: { app: 'halt', halt_user_id: userId },
+    },
+    { idempotencyKey: `halt:customer:v2:${userId}` },
   );
   await db.from('profiles').update({ stripe_customer_id: c.id }).eq('user_id', userId);
   return c.id;
@@ -46,19 +56,30 @@ export function safeAppReturn(base: string): string {
   throw new HttpError(400, 'bad_return_url');
 }
 
-const METER_EVENT = 'halt_bag_hours';
+export const METER_EVENT = 'halt_bag_hours';
+const METER_NAME = `${PREFIX}bag-hours`;
 let meterReady: Promise<boolean> | null = null;
+
+/** Halt's bag-hours meter (sum of `value` per `stripe_customer_id`), if it exists. */
+export async function findMeter() {
+  const list = await stripe().billing.meters.list({ limit: 100, status: 'active' });
+  return list.data.find((m) => m.event_name === METER_EVENT) ?? null;
+}
 
 /** Makes sure a Billing meter exists for bag-hours. Returns false if meters are unavailable. */
 function ensureMeter(): Promise<boolean> {
   if (meterReady) return meterReady;
   meterReady = (async () => {
     try {
-      const list = await stripe().billing.meters.list({ limit: 100 });
-      if (list.data.some((m) => m.event_name === METER_EVENT)) return true;
+      const mine = await findMeter();
+      if (mine) {
+        // Ours (event name halt_bag_hours): keep the display name prefixed.
+        if (mine.display_name !== METER_NAME) await stripe().billing.meters.update(mine.id, { display_name: METER_NAME });
+        return true;
+      }
       await stripe().billing.meters.create(
         {
-          display_name: 'Halt bag-hours',
+          display_name: METER_NAME,
           event_name: METER_EVENT,
           default_aggregation: { formula: 'sum' },
         },

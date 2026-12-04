@@ -29,7 +29,7 @@ Every hand-off is recorded on the booking's custody timeline:
 - At booking, Halt places a temporary hold on your card through Stripe. You pay only for the hours your bags are stored; the rest of the hold is released by your bank, usually within a few days.
 - Prices include tax. Any part of an hour counts as a full hour. A daily cap applies per bag per 24 hours.
 - If your stay costs more than the hold (extension, overnight or overstay), the difference is charged to the same card.
-- Halt Credits are an in-app balance you buy through Stripe Checkout. Credits are used before your card at pickup, only in the same currency, and are not refundable as cash in the pilot.
+- Halt Coins are prepaid credit for Halt's own service. You earn them (50 on sign-up, 5% back on stays paid by card) or buy them through Stripe Checkout. One coin is worth ₹1 in India or 1p in the UK. You can pay a booking with coins instead of a card. Coins are not refundable as cash in the pilot.
 - If a charge fails after your bags are released, you cannot make new bookings until it is settled.
 - Card details are collected by Stripe. Halt never sees or stores them.
 
@@ -62,7 +62,7 @@ While a report is open, the host's payout for that booking stays on hold.
 2. Decide the outcome and write it to `reports.resolution`; set `reports.status = 'resolved'` and `resolved_at = now()`.
 3. In the Stripe dashboard, open the PaymentIntent from `payments.stripe_payment_intent_id` and click **Refund**. Enter the full or partial amount and the reason.
 4. Record the refund in `ledger_entries`: insert a negative `platform` entry for Halt's share of the refund and, if the host was at fault, a negative `host` entry with `status = 'on_hold'` to be deducted from future earnings.
-5. If credits were used, add them back with a `credit_transactions` row (`reason = 'refund'`) and update `credit_balances`.
+5. If Halt Coins were used, add them back with a `credit_transactions` row (`currency = 'HLC'`, `reason = 'refund'`) and update `credit_balances`.
 6. Clear the flag on the booking (`flagged = false`) once the report is resolved.
 
 ## 8. Chargebacks

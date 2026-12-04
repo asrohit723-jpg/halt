@@ -23,11 +23,11 @@ Deno.serve(
       line_items: [
         {
           quantity: 1,
-          price_data: { currency: m.currency.toLowerCase(), unit_amount: body.amount, product_data: { name: `Halt Coins · ${coins} coins` } },
+          price_data: { currency: m.currency.toLowerCase(), unit_amount: body.amount, product_data: { name: `HALT · Halt Coins · ${coins} coins`, metadata: { app: 'halt' } } },
         },
       ],
-      payment_intent_data: { metadata: { kind: 'credit_pack', user_id: user.id } },
-      metadata: { kind: 'credit_pack', user_id: user.id, currency: m.currency, amount: String(body.amount), coins: String(coins) },
+      payment_intent_data: { metadata: { app: 'halt', kind: 'credit_pack', user_id: user.id } },
+      metadata: { app: 'halt', kind: 'credit_pack', user_id: user.id, currency: m.currency, amount: String(body.amount), coins: String(coins) },
       success_url: back(''),
       cancel_url: back('&cancelled=1'),
     });

@@ -261,7 +261,7 @@ const hi: DeepPartial<Dict> = {
     extendSub: "बाद का पिकअप समय चुनें",
     collectorSub: "होस्ट को उनका नाम दिखेगा",
     cancelSub: "बैग जमा होने तक मुफ़्त",
-    creditsLine: "Halt Credits से",
+    creditsLine: "Halt Coins से",
     cardLine: "कार्ड से",
     title: 'बुकिंग',
     notConfirmed: 'होस्ट ने अभी पुष्टि नहीं की है। आप उन्हें कॉल कर सकते हैं।',

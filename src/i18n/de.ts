@@ -261,7 +261,7 @@ const de: DeepPartial<Dict> = {
     extendSub: "Spätere Abholzeit wählen",
     collectorSub: "Der Gastgeber sieht den Namen",
     cancelSub: "Kostenlos bis zur Abgabe",
-    creditsLine: "Aus Halt Credits",
+    creditsLine: "Aus Halt Coins",
     cardLine: "Von der Karte",
     title: 'Buchung',
     notConfirmed: 'Der Gastgeber hat noch nicht bestätigt. Du kannst ihn anrufen.',

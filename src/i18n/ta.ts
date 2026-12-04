@@ -261,7 +261,7 @@ const ta: DeepPartial<Dict> = {
     extendSub: "பிந்தைய எடுக்கும் நேரத்தைத் தேர்வு செய்யுங்கள்",
     collectorSub: "ஹோஸ்ட் அவர்களின் பெயரைப் பார்ப்பார்",
     cancelSub: "பைகள் சேமிக்கப்படும் வரை இலவசம்",
-    creditsLine: "Halt Credits-இலிருந்து",
+    creditsLine: "Halt Coins-இலிருந்து",
     cardLine: "அட்டையிலிருந்து",
     title: 'முன்பதிவு',
     notConfirmed: 'ஹோஸ்ட் இன்னும் உறுதிசெய்யவில்லை. நீங்கள் அவரை அழைக்கலாம்.',

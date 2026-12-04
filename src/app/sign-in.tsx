@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ComponentRef, useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { Banner, Button, Field, PillTabs } from '@/components/ui';
+import { Banner, Button, Field, keyboardScrollProps, PillTabs } from '@/components/ui';
 import i18n from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { usePreview } from '@/lib/preview';
@@ -31,10 +31,13 @@ export default function SignIn() {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   if (session) return <Redirect href="/" />;
 
   async function submit() {
+    Keyboard.dismiss();
     setError(null);
     if (!isConfigured) return setError(t('common.notConfigured'));
     const e = email.trim().toLowerCase();
@@ -80,7 +83,7 @@ export default function SignIn() {
       <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: space.lg, alignItems: 'center' }}>
         <Text style={[type.h3, { fontSize: 16 }]}>{t('auth.loginOrSignup')}</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: 520, alignSelf: 'center' }} {...keyboardScrollProps}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.sm }}>
           <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="pause" size={20} color="#fff" />
@@ -106,7 +109,18 @@ export default function SignIn() {
         <Text style={[type.small, { marginTop: space.sm, marginBottom: space.lg }]}>{mode === 'signin' ? t('auth.signInSub') : t('auth.signUpSub')}</Text>
 
         {mode === 'signup' ? (
-          <Field label={t('auth.name')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" autoCapitalize="words" testID="name" />
+          <Field
+            label={t('auth.name')}
+            value={name}
+            onChangeText={setName}
+            autoComplete="name"
+            textContentType="name"
+            autoCapitalize="words"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailRef.current?.focus()}
+            testID="name"
+          />
         ) : null}
         <Field
           label={t('auth.email')}
@@ -117,6 +131,10 @@ export default function SignIn() {
           autoComplete="email"
           keyboardType="email-address"
           textContentType={mode === 'signin' ? 'username' : 'emailAddress'}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          ref={emailRef}
           testID="email"
         />
         <Field
@@ -129,7 +147,9 @@ export default function SignIn() {
           autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
           textContentType={mode === 'signin' ? 'password' : 'newPassword'}
           hint={mode === 'signup' ? t('auth.weakPassword') : undefined}
-          onSubmitEditing={submit}
+          returnKeyType={mode === 'signin' ? 'go' : 'done'}
+          onSubmitEditing={mode === 'signin' ? submit : undefined}
+          ref={passwordRef}
           testID="password"
         />
 

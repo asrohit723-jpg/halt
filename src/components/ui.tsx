@@ -1,15 +1,16 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ComponentPropsWithRef, ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Switch,
   ActivityIndicator,
   Animated,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleProp,
   StyleSheet,
   Text,
   TextInput,
-  TextInputProps,
   TextStyle,
   View,
   ViewStyle,
@@ -24,6 +25,39 @@ import { colors, MIN_TAP, radius, shadow, shadowSm, space, STATUS_TONE, Tone, to
 type IconName = keyof typeof Ionicons.glyphMap;
 
 // ------------------------------------------------------------------ layout
+
+/**
+ * Keyboard behaviour for every scrolling form: tapping outside a field or dragging the content down
+ * closes the keyboard, and on iOS the content scrolls so the focused field stays above it.
+ */
+export const keyboardScrollProps = {
+  keyboardShouldPersistTaps: 'handled',
+  keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+  automaticallyAdjustKeyboardInsets: true,
+} as const;
+
+/**
+ * iOS: how far the keyboard overlaps this view, so a sticky footer (the screen's main action) can sit
+ * just above the keyboard instead of behind it. Android resizes the window itself (adjustResize).
+ */
+function useKeyboardLift(enabled: boolean) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (!enabled || Platform.OS !== 'ios') return;
+    // Follow every frame change (show, hide, predictive bar, hardware keyboard toggled), not just show/hide.
+    const change = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+      const top = e.endCoordinates.screenY;
+      ref.current?.measureInWindow((_x, y, _w, h) => setLift(Math.max(0, Math.round(y + h - top))));
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', () => setLift(0));
+    return () => {
+      change.remove();
+      hide.remove();
+    };
+  }, [enabled]);
+  return { ref, lift };
+}
 
 /** Screen with safe areas, scrollable content and an optional sticky footer (one primary action). */
 export function Screen({
@@ -42,23 +76,27 @@ export function Screen({
   header?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { ref, lift } = useKeyboardLift(!!footer);
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[padded && styles.padded, { paddingBottom: space.xxxl }]}
-      keyboardShouldPersistTaps="handled"
+      {...keyboardScrollProps}
+      automaticallyAdjustKeyboardInsets={!footer} // with a footer, the lift below already shrinks the scroll area
       showsVerticalScrollIndicator={false}>
       {children}
     </ScrollView>
   ) : (
-    <View style={[{ flex: 1 }, padded && styles.padded]}>{children}</View>
+    <Pressable style={[{ flex: 1 }, padded && styles.padded]} onPress={Keyboard.dismiss} accessible={false}>
+      {children}
+    </Pressable>
   );
   return (
     <SafeAreaView style={styles.screen} edges={edges}>
-      <View style={styles.inner}>
+      <View ref={ref} style={[styles.inner, lift ? { paddingBottom: lift } : null]}>
         {header}
         {body}
         {footer ? (
-          <View style={[styles.footer, { paddingBottom: Math.max(space.lg, edges.includes('bottom') ? 0 : insets.bottom) }]}>
+          <View style={[styles.footer, { paddingBottom: lift ? space.md : Math.max(space.lg, edges.includes('bottom') ? 0 : insets.bottom) }]}>
             {footer}
           </View>
         ) : null}
@@ -303,7 +341,8 @@ export function Stepper({ value, onChange, min = 0, max = 99, label, sub }: { va
   );
 }
 
-export function Field(props: TextInputProps & { label?: string; hint?: string }) {
+/** Text field with a label. Pass `ref` to move focus to it from the previous field's Next key. */
+export function Field(props: ComponentPropsWithRef<typeof TextInput> & { label?: string; hint?: string }) {
   const { label, hint, style, ...rest } = props;
   return (
     <View style={{ marginBottom: space.lg }}>

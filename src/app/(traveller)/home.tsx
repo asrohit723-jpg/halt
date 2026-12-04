@@ -74,6 +74,8 @@ export default function Home() {
                 placeholderTextColor={colors.faint}
                 multiline
                 textAlignVertical="top"
+                returnKeyType="done"
+                submitBehavior="blurAndSubmit" // one sentence: Return closes the keyboard instead of adding a line
                 accessibilityLabel={t('home.heading')}
                 style={{ flex: 1, minHeight: 120, fontSize: 18, lineHeight: 26, color: colors.text, padding: 0, outlineStyle: 'none' } as any}
               />

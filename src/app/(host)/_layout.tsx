@@ -1,13 +1,39 @@
+import { Platform } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
 import { useTranslation } from 'react-i18next';
 
 import { tabIcon, tabScreenOptions } from '@/components/tabOptions';
 import { useAuth } from '@/lib/auth';
+import { colors } from '@/lib/theme';
 
 export default function HostTabs() {
   const { t } = useTranslation();
   const { session, ready } = useAuth();
   if (ready && !session) return <Redirect href="/sign-in" />;
+  // iPhone: the system tab bar, which iOS 26 draws as floating Liquid Glass and shrinks on scroll.
+  if (Platform.OS === 'ios') {
+    return (
+      <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
+        <NativeTabs.Trigger name="today">
+          <NativeTabs.Trigger.Icon sf="calendar" />
+          <NativeTabs.Trigger.Label>{t('tabs.today')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="scan">
+          <NativeTabs.Trigger.Icon sf="qrcode.viewfinder" />
+          <NativeTabs.Trigger.Label>{t('tabs.scan')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="earnings">
+          <NativeTabs.Trigger.Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} />
+          <NativeTabs.Trigger.Label>{t('tabs.earnings')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="spot">
+          <NativeTabs.Trigger.Icon sf={{ default: 'storefront', selected: 'storefront.fill' }} />
+          <NativeTabs.Trigger.Label>{t('tabs.mySpot')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    );
+  }
   return (
     <Tabs screenOptions={tabScreenOptions}>
       <Tabs.Screen name="today" options={{ title: t('tabs.today'), tabBarIcon: tabIcon('calendar-clear-outline', 'calendar-clear') }} />

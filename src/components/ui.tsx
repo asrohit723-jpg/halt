@@ -20,6 +20,7 @@ import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import Glass, { hasLiquidGlass } from './Glass';
 import { colors, MIN_TAP, radius, shadow, shadowSm, space, STATUS_TONE, Tone, toneColors, TYPE_TINT, type } from '@/lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -68,6 +69,7 @@ export function Screen({
   edges = ['top'],
   header,
   bleed,
+  aboveTabs,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -80,6 +82,8 @@ export function Screen({
    * Once the photo scrolls away, a white strip fades in behind the clock so text never sits under it.
    */
   bleed?: number;
+  /** The screen is a tab: on iPhone the footer sits just above the floating glass tab bar. */
+  aboveTabs?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { ref, lift } = useKeyboardLift(!!footer);
@@ -123,7 +127,13 @@ export function Screen({
           />
         ) : null}
         {footer ? (
-          <View style={[styles.footer, { paddingBottom: lift ? space.md : Math.max(space.lg, edges.includes('bottom') ? 0 : insets.bottom) }]}>
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: lift ? space.md : Math.max(space.lg, edges.includes('bottom') ? 0 : insets.bottom) },
+              // No divider line, and a gap so the button doesn't touch the glass tab bar.
+              aboveTabs && Platform.OS === 'ios' && !lift && { borderTopWidth: 0, paddingTop: space.sm, paddingBottom: insets.bottom + space.md },
+            ]}>
             {footer}
           </View>
         ) : null}
@@ -257,8 +267,10 @@ export function LinkText({ title, onPress, style }: { title: string; onPress: ()
 /** Round white button floating over photos or the map. */
 export function IconButton({ icon, onPress, label, style }: { icon: IconName; onPress: () => void; label: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[styles.iconBtn, shadowSm, style]}>
-      <Ionicons name={icon} size={20} color={colors.text} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[{ borderRadius: 22 }, !hasLiquidGlass && shadowSm, style]}>
+      <Glass interactive style={styles.iconBtn}>
+        <Ionicons name={icon} size={20} color={colors.text} />
+      </Glass>
     </Pressable>
   );
 }
@@ -720,7 +732,7 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontSize: 16, fontWeight: '600' },
   link: { minHeight: MIN_TAP, justifyContent: 'center', alignSelf: 'flex-start' },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   chip: {
     minHeight: 40,
     paddingHorizontal: space.lg,

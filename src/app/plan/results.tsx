@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import Map, { type MapPoint } from '@/components/Map';
 import PlanChips from '@/components/PlanChips';
 import SpotCard, { pillPrice } from '@/components/SpotCard';
+import Glass, { hasLiquidGlass } from '@/components/Glass';
 import { Banner, EmptyState, ErrorState, IconButton, LinkText, ProgressLine, Row, Screen } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
 import { time } from '@/lib/format';
@@ -41,16 +42,15 @@ export default function Results() {
     <Row style={{ paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.sm, gap: space.md }}>
       <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} />
       {plan ? (
-        <Pressable
-          onPress={() => setEditing(!editing)}
-          accessibilityRole="button"
-          style={[{ flex: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingVertical: 10 }, shadowSm]}>
-          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }} numberOfLines={1}>
-            {plan.parsed.departure.name}
-          </Text>
-          <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
-            {time(plan.parsed.departure_at, plan.market.timezone)} · {t(`transport.${plan.parsed.transport}`)} · {t('common.bags', { count: plan.parsed.bags })}
-          </Text>
+        <Pressable onPress={() => setEditing(!editing)} accessibilityRole="button" style={[{ flex: 1, borderRadius: radius.pill }, !hasLiquidGlass && shadowSm]}>
+          <Glass interactive style={{ borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 10 }}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+              {plan.parsed.departure.name}
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+              {time(plan.parsed.departure_at, plan.market.timezone)} · {t(`transport.${plan.parsed.transport}`)} · {t('common.bags', { count: plan.parsed.bags })}
+            </Text>
+          </Glass>
         </Pressable>
       ) : (
         <View style={{ flex: 1 }} />

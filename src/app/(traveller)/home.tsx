@@ -41,6 +41,7 @@ export default function Home() {
 
   return (
     <Screen
+      aboveTabs
       footer={manual ? undefined : <BigFind busy={planner.busy} disabled={!sentence.trim()} onPress={() => find()} label={t('home.find')} />}>
       <PreviewBanner />
       <Row style={{ justifyContent: 'space-between', marginBottom: space.sm }}>

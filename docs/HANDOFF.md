@@ -20,7 +20,13 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
 - **Host earnings:** recorded in the ledger; Halt is the seller in the hackathon. **Real payouts to cafés (Stripe Connect) are not built**; see "Host payouts: how we'd launch" in `ONE_PAGER.md`.
 - **Hackathon rules (Make it Count):** no Radar, UPI, wallet, Adaptive Pricing or stablecoin claims. Every Stripe object Halt creates is prefixed `HALT · ` with `metadata.app = halt`. Customers are synthetic (no email). Never change Stripe objects that aren't Halt's. The judge demo script is `docs/DEMO.md`.
 - **Maps:** OpenStreetMap fallback. There are no Google Maps keys, and that is a deliberate choice, not a to-do.
-- **Over-the-air updates:** `expo-updates` (`src/lib/updates.tsx`). The app checks on open and on foreground, shows a "new version ready · Restart" bar, and has a **Profile → App version → Check for updates** row. Publish with `npm run update -- "message"`. Install and update guide: `docs/INSTALL-IOS.md`.
+- **Over-the-air updates, self-hosted (no Expo account; the owner refused one):**
+  - `expo-updates` talks to our `app_update` Edge Function (Expo Updates protocol v1), with files in the public `app-updates` bucket.
+  - The app (`src/lib/updates.tsx`) checks on open and on foreground, shows a "new version ready · Restart" bar, and has **Profile → App version → Check for updates**.
+  - Publish with `npm run update:android -- "message"` (or `update:ios`).
+  - Tested on an Android 15 emulator: the update applied without a reinstall.
+- **Android APK:** `npm run android:apk` builds it locally (Java 17 + Android SDK in Homebrew paths) and uploads `apk/halt-latest.apk` plus a QR code. Guide: `docs/INSTALL-ANDROID.md`.
+- **iPhone:** free Apple ID install with `npm run ios:device` (`docs/INSTALL-IOS.md`). **Don't install to the owner's iPhone unless they ask.**
 
 ## Demo data
 
@@ -39,14 +45,16 @@ The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), whic
 | Supabase (free plan) | Postgres, Auth, Storage, Realtime, Edge Functions, pg_cron | URL and keys in `.env`; function secrets set with `npx supabase secrets set` |
 | Stripe (sandbox) | Checkout, holds, coin packs, Teams subscription + metered price + meter + invoice preview | keys in `.env` and Supabase secrets; webhook → `stripe_webhook` |
 | Gemini, Groq | trip planning, re-planning, bag photo checks | Supabase secrets |
-| Expo (expo.dev) | over-the-air updates, optional cloud builds and TestFlight submits | `app.json` (`updates`, `runtimeVersion`), `eas.json`; public `EXPO_PUBLIC_*` values copied by `npm run update:env` |
+| Halt update server | over-the-air updates for installed apps | `app_update` function, `app-updates` bucket; URL from `app.config.js`; `runtimeVersion` = app version |
 
 `.env.example` lists every variable. **Never commit `.env` or any key.** A pre-commit hook in `scripts/git-hooks` scans for secrets.
 
 ## Commands
 
 ```bash
-npm run ios:device             # build + install a Release copy on the plugged-in iPhone (free Apple ID, 7 days)
+npm run ios:device             # build + install a Release copy on the plugged-in iPhone (free Apple ID, 7 days) — only when the owner asks
+npm run android:apk            # build the Android APK locally and upload the download link + QR
+npm run update:android -- "msg" # publish an over-the-air update (also update:ios)
 npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions

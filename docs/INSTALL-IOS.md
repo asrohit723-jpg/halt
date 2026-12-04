@@ -38,26 +38,9 @@ Updates (section C) work the same for both: change the code, run one command, an
 
 ---
 
-## Optional: over-the-air updates (needs a free Expo account)
+## Over-the-air updates (no Expo account)
 
-Updates are served by **Expo Update**, which is free for a small group of testers.
-
-1. Create a free account at <https://expo.dev/signup>.
-2. In Terminal, from the project folder:
-   ```bash
-   npx eas-cli@latest login
-   ```
-   ```bash
-   npx eas-cli@latest update:configure
-   ```
-   This creates the Halt project on expo.dev and adds its update address (`updates.url`) and `extra.eas.projectId` to `app.json`. Commit that change.
-3. Copy the app's public settings to Expo, so updates can reach Supabase and Stripe:
-   ```bash
-   npm run update:env
-   ```
-   It sends only the `EXPO_PUBLIC_*` values from `.env`. They are compiled into the app anyway, so they are public. Server secrets (service role key, Stripe secret key, AI keys) never leave the Mac. Run it again whenever you change an `EXPO_PUBLIC_*` value.
-
-The app is already set up for this: `expo-updates` is installed, `runtimeVersion` follows the app version, and installed builds listen on the `production` channel (see `app.json`).
+Updates come from Halt's own update server: the `app_update` Edge Function plus the public Supabase Storage bucket `app-updates`. Every Release build already points there; the URL comes from `app.config.js`. Publish with `npm run update:ios -- "What changed"`. Section C and [INSTALL-ANDROID.md](INSTALL-ANDROID.md) have the details.
 
 ---
 
@@ -90,7 +73,7 @@ The first build takes 5–10 minutes; later ones are faster.
 - At most 3 of your own devices.
 - **No remote push notifications.** Free teams can't use that capability, so the script builds without it (`HALT_FREE_SIGNING=1`, see `plugins/withFreeSigning.js`). Everything else works, including the camera, location, maps and payments.
 - The iOS app ID is `com.haltconcierge.app`, because `com.halt.app` belongs to another developer.
-- **Updates:** a code change means running `npm run ios:device` again with the phone plugged in. The over-the-air updates in section C need an Expo account; they're optional.
+- **Updates:** after the first install, `npm run update:ios` publishes JavaScript changes over the air (section C). Re-run `npm run ios:device` for native changes and every 7 days.
 
 ---
 
@@ -110,7 +93,7 @@ The first build takes 5–10 minutes; later ones are faster.
    - **External testers**: create a group, add emails or turn on a **public link**. The first build gets a short Beta App Review.
 5. Testers install the free **TestFlight** app from the App Store, open your invite or link, and tap **Install**. Works on iPhone and iPad.
 
-TestFlight builds use the `production` channel (set in `eas.json`), so the same `npm run update` reaches them too. Each build lasts 90 days; make a new one before then.
+TestFlight builds check the same update server, so `npm run update:ios` reaches them too. Each build lasts 90 days; make a new one before then.
 
 **Ad hoc builds** (`eas build --profile preview`) are the other paid option. They install from a link without TestFlight, but you have to register each device first (`npx eas-cli@latest device:create`), up to 100 per year.
 
@@ -121,7 +104,7 @@ TestFlight builds use the `production` channel (set in `eas.json`), so the same 
 1. Change the code and check it in the simulator or Expo Go as usual.
 2. Publish:
    ```bash
-   npm run update -- "Fix the pickup screen"
+   npm run update:ios -- "Fix the pickup screen"
    ```
 3. On the phone, the update arrives in two ways:
    - **Automatically.** The app checks every time it opens and whenever it comes back to the foreground (at most once a minute). When the new version has downloaded, a dark bar says **"A new version of Halt is ready"** with a **Restart** button. If you ignore it, the new version loads the next time the app starts.
@@ -129,7 +112,7 @@ TestFlight builds use the `production` channel (set in `eas.json`), so the same 
 
 ### What an update can and cannot change
 
-| Goes out as an update (`npm run update`) | Needs a new build and reinstall |
+| Goes out as an update (`npm run update:ios` / `update:android`) | Needs a new build and reinstall |
 |---|---|
 | Screens, text, translations, styles | A new package with native code (`npx expo install` of a camera, maps, payments… module) |
 | Logic in `src/`, shared pricing rules | Changes to `app.json`: permissions, plugins, icon, splash, app name, bundle id |
@@ -149,5 +132,5 @@ Supabase changes (database migrations, Edge Functions) are not app updates. They
 - Open **Profile → Check for updates** and read the message.
 - "Updates work in the installed app, not while developing": you're on a development build (Metro). Updates only apply to Release and TestFlight builds.
 - Is the installed build's `version` the same as in `app.json` when you published? A different version means a different runtime, so the update is skipped. Rebuild.
-- See what's published: `npx eas-cli@latest update:list --branch production`.
-- Undo a bad update: `npx eas-cli@latest update:rollback` (or publish a fixed one).
+- See what's published: `updates/<platform>/<version>/latest.json` in the `app-updates` bucket (Supabase dashboard → Storage).
+- Undo a bad update: fix the code and publish again. The newest update always wins.

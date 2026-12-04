@@ -21,3 +21,7 @@ verify_jwt = false
 # Stripe Checkout returns here (https), and it redirects straight back into the app.
 [functions.checkout_return]
 verify_jwt = false
+
+# Over-the-air update manifests (Expo Updates protocol); installed apps call it before anyone signs in.
+[functions.app_update]
+verify_jwt = false

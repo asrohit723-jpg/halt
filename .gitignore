@@ -51,3 +51,8 @@ supabase/functions/.env
 
 # local build logs
 .build-logs/
+
+# exported OTA updates (npm run update:android)
+/.expo-updates
+/android-build.log
+/dist

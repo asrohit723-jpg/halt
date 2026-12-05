@@ -1,14 +1,8 @@
 // Scan tab: a full-width camera for the guest's QR code, or type the 6-letter booking code. The lookup shows the
 // booking as a card; its one big button goes to check-in (new guest) or release (bags already stored).
 import { useCallback, useRef, useState, type ComponentRef } from "react";
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "@/lib/text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -16,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import PreviewBanner from "@/components/PreviewBanner";
 import ScanCamera from "@/components/ScanCamera";
 import StoreSwitcher from "@/components/StoreSwitcher";
-import { Banner, Button, LinkText, ProgressLine, Small } from "@/components/ui";
+import { Banner, Button, KeyboardRoom, LinkText, ProgressLine, Small } from "@/components/ui";
 import { ApiError, callFn } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { useHostSpots } from "@/lib/queries";
@@ -370,6 +364,7 @@ export default function Scan() {
           )}
         </View>
       </ScrollView>
+      <KeyboardRoom />
     </SafeAreaView>
   );
 }

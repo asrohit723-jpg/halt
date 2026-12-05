@@ -75,6 +75,9 @@ async function handle(event: Stripe.Event) {
       } else if (kind === 'hold' && s.metadata?.booking_id && s.payment_intent) {
         const pi = await stripe().paymentIntents.retrieve(typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent.id);
         await authorised(s.metadata.booking_id, pi);
+        // Promo code: Halt covers the discount, taken off the traveller's bill at pickup.
+        const discount = s.total_details?.amount_discount ?? 0;
+        if (discount > 0) await db.from('payments').update({ discount_amount: discount }).eq('stripe_checkout_session_id', s.id);
       } else if (kind === 'credit_pack' && s.payment_status === 'paid') {
         const userId = s.metadata?.user_id;
         const amount = parseInt(s.metadata?.amount ?? '0', 10);
@@ -90,6 +93,12 @@ async function handle(event: Stripe.Event) {
           await db.from('payments').update({ status: 'succeeded', stripe_payment_intent_id: pi, captured_amount: amount }).eq('stripe_checkout_session_id', s.id);
         }
       }
+      break;
+    }
+    case 'charge.refunded': {
+      // Keeps the refunded total in step with Stripe (refunds made in the dashboard too).
+      const ch = event.data.object as Stripe.Charge;
+      await db.from('payments').update({ refunded_amount: ch.amount_refunded }).eq('stripe_charge_id', ch.id).eq('kind', 'hold');
       break;
     }
     case 'payment_intent.amount_capturable_updated': {

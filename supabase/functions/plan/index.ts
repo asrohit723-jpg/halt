@@ -36,6 +36,15 @@ const shape = {
   origin: z.object({ lat: z.number(), lng: z.number() }).optional(),
 };
 
+function validTz(tz: string) {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(
   // Guests can search too (they sign in to book); they are limited per address instead of per user.
   handler({ name: 'plan', shape, mutating: false, auth: 'optional' }, async ({ body, user, db, ip }) => {
@@ -58,7 +67,7 @@ Deno.serve(
 
     // 1. Understand
     const guessTz =
-      body.device_tz && MARKET_CENTRES.some((m) => m.tz === body.device_tz)
+      body.device_tz && validTz(body.device_tz)
         ? body.device_tz
         : body.origin
           ? marketFor(body.origin).tz

@@ -79,12 +79,17 @@ export interface Split {
   platform: number;
 }
 
-/** 50/50 split of the price excluding tax, host never below the market minimum per bag. */
+/**
+ * Halt's commission on the price excluding tax. The host keeps the rest (80 %), never below the
+ * market's minimum per bag; Halt pays the card fees out of its commission.
+ */
+export const HALT_COMMISSION = 0.2;
+
 export function revenueSplit(m: MarketPricing, total: number, bags: number): Split {
   const net = Math.round(total / (1 + m.tax_rate));
   const tax = total - net;
   const hostMin = m.host_min_per_bag * bags;
-  const host = Math.min(net, Math.max(Math.round(net / 2), hostMin));
+  const host = Math.min(net, Math.max(Math.round(net * (1 - HALT_COMMISSION)), hostMin));
   return { total, tax, net, host, platform: net - host };
 }
 

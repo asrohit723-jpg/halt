@@ -2,7 +2,8 @@
 // sheet listing every store with its status and open guests, plus "Add another store".
 // With exactly one store it is just a name line (nothing to switch), with none it renders nothing.
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';

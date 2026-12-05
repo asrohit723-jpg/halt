@@ -4,7 +4,8 @@
 //   • Different by day: one compact row per day with a switch and the time range
 // A closing time of midnight is stored as 24:00. Output shape is HoursValue (unchanged).
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/lib/text';
 import { useTranslation } from 'react-i18next';
 
 import { colors, radius, space } from '@/lib/theme';

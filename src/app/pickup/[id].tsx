@@ -1,7 +1,8 @@
 // Show pickup code: booking QR + 6-digit pickup code in large digits. Works offline:
 // the code is in secure storage and the QR payload is cached on the device.
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/lib/text';
 import { useLocalSearchParams } from 'expo-router';
 import QRCode from 'react-native-qrcode-svg';
 import { useTranslation } from 'react-i18next';

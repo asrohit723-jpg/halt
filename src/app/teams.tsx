@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -51,6 +52,20 @@ export default function Teams() {
       rid.current.create = newRequestId();
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** Stripe Customer Portal: the company card, billing details, every invoice, cancel the plan. */
+  async function openPortal() {
+    setErr(null);
+    try {
+      const back = Platform.OS === 'web' ? `${window.location.origin}/teams` : Linking.createURL('teams');
+      const r = await callFn<{ url: string }>('team_portal', { return_url: back }, { mutating: false });
+      if (Platform.OS === 'web') return window.location.assign(r.url);
+      await WebBrowser.openAuthSessionAsync(r.url, back, { preferEphemeralSession: true });
+      refresh();
+    } catch (e: any) {
+      setErr(e.message);
     }
   }
 
@@ -172,6 +187,7 @@ export default function Teams() {
                   {preview?.period_end ? t('teams.invoiceSub', { date: dateTime(preview.period_end * 1000) }) : t('teams.noInvoice')}
                 </Small>
                 <Button title={t('teams.refresh')} variant="secondary" icon="refresh-outline" onPress={refresh} loading={team.isFetching} style={{ marginTop: space.md }} />
+                <Button title={t('teams.manageBilling')} variant="secondary" icon="card-outline" onPress={openPortal} style={{ marginTop: space.sm }} testID="team-portal" />
               </Section>
 
               <Section title={t('teams.recentTitle')}>

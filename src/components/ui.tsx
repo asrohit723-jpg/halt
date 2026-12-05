@@ -1,20 +1,6 @@
-import { Children, cloneElement, ComponentPropsWithRef, ComponentRef, createContext, isValidElement, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import {
-  Switch,
-  ActivityIndicator,
-  Animated,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextStyle,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { Children, cloneElement, ComponentPropsWithRef, ComponentRef, createContext, isValidElement, ReactNode, RefObject, useContext, useEffect, useRef, useState } from 'react';
+import { Switch, ActivityIndicator, Animated, Keyboard, Platform, Pressable, ScrollView, StyleProp, StyleSheet, TextStyle, View, ViewStyle } from 'react-native';
+import { Text, TextInput } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,26 +25,82 @@ export const keyboardScrollProps = {
 } as const;
 
 /**
- * iOS: how far the keyboard overlaps this view, so a sticky footer (the screen's main action) can sit
- * just above the keyboard instead of behind it. Android resizes the window itself (adjustResize).
+ * How far the keyboard overlaps this view, so a sticky footer (the screen's main action) and the
+ * scroll area end just above the keyboard instead of behind it. iOS follows every frame change; on
+ * Android the app draws edge to edge, so the system no longer shrinks the window for the keyboard and
+ * we do it here.
  */
 function useKeyboardLift(enabled: boolean) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
   useEffect(() => {
-    if (!enabled || Platform.OS !== 'ios') return;
-    // Follow every frame change (show, hide, predictive bar, hardware keyboard toggled), not just show/hide.
-    const change = Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+    if (!enabled || Platform.OS === 'web') return;
+    const measure = (e: { endCoordinates: { screenY: number } }) => {
       const top = e.endCoordinates.screenY;
       ref.current?.measureInWindow((_x, y, _w, h) => setLift(Math.max(0, Math.round(y + h - top))));
-    });
-    const hide = Keyboard.addListener('keyboardWillHide', () => setLift(0));
-    return () => {
-      change.remove();
-      hide.remove();
     };
+    const ios = Platform.OS === 'ios';
+    // iOS: follow every frame change (show, hide, predictive bar, hardware keyboard), not just show/hide.
+    const subs = [
+      Keyboard.addListener(ios ? 'keyboardWillChangeFrame' : 'keyboardDidShow', measure),
+      Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setLift(0)),
+    ];
+    return () => subs.forEach((x) => x.remove());
   }, [enabled]);
   return { ref, lift };
+}
+
+/** Android: height of the on-screen keyboard, 0 while it is hidden (iOS and web: always 0). */
+export function useAndroidKeyboard() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height)),
+      Keyboard.addListener('keyboardDidHide', () => setHeight(0)),
+    ];
+    return () => subs.forEach((x) => x.remove());
+  }, []);
+  return height;
+}
+
+/**
+ * Android: once the keyboard is up (and the layout has made room for it), scroll the focused field
+ * so it sits just above the keyboard. iOS does this itself (automaticallyAdjustKeyboardInsets).
+ */
+export function useAndroidFieldAboveKeyboard(scroll: RefObject<any>) {
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sub = Keyboard.addListener('keyboardDidShow', (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        const sv = scroll.current;
+        if (!input || !sv?.scrollResponderScrollNativeHandleToKeyboard) return;
+        const keyboardTop = e.endCoordinates.screenY;
+        input.measureInWindow((_x, y, _w, h) => {
+          if (y + h + space.lg <= keyboardTop) return; // already visible
+          (sv.getNativeScrollRef?.() ?? sv).measureInWindow((_sx: number, svY: number) =>
+            sv.scrollResponderScrollNativeHandleToKeyboard(input, svY + space.lg, true),
+          );
+        });
+      }, 150);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [scroll]);
+}
+
+/**
+ * Android: empty space as tall as the keyboard, for the bottom of a full-height layout that doesn't
+ * use Screen, so its last fields and buttons can be scrolled above the keyboard. Nothing on iOS.
+ */
+export function KeyboardRoom() {
+  const height = useAndroidKeyboard();
+  return height ? <View style={{ height }} /> : null;
 }
 
 /** Screen with safe areas, scrollable content and an optional sticky footer (one primary action). */
@@ -87,10 +129,13 @@ export function Screen({
   aboveTabs?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { ref, lift } = useKeyboardLift(!!footer);
+  const { ref, lift } = useKeyboardLift(!!footer || Platform.OS === 'android');
   const [scrollY] = useState(() => new Animated.Value(0)); // state, not a ref: it is read while rendering
+  const scroller = useRef<any>(null);
+  useAndroidFieldAboveKeyboard(scroller);
   const body = scroll ? (
     <Animated.ScrollView
+      ref={scroller}
       contentContainerStyle={[padded && styles.padded, { paddingBottom: Platform.OS === 'ios' ? 120 : space.xxxl }]} // iOS: room to scroll the last row clear of the floating tab bar
       {...keyboardScrollProps}
       automaticallyAdjustKeyboardInsets={!footer} // with a footer, the lift below already shrinks the scroll area
@@ -369,20 +414,38 @@ export function InfoChip({ label, value, onPress, highlight }: { label: string; 
   );
 }
 
-export function Stepper({ value, onChange, min = 0, max = 99, label, sub }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label?: string; sub?: string }) {
+export function Stepper({
+  value,
+  onChange,
+  min = 0,
+  max = 99,
+  label,
+  sub,
+  compact,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  label?: string;
+  sub?: string;
+  /** Smaller buttons and gaps, for tight rows on narrow phones. */
+  compact?: boolean;
+}) {
+  const btn = compact ? { width: 30, height: 30, borderRadius: 15 } : null;
   return (
-    <View style={styles.stepper}>
+    <View style={[styles.stepper, compact && { gap: space.xs }]}>
       {label ? (
         <View style={{ flex: 1 }}>
           <Text style={type.h3}>{label}</Text>
           {sub ? <Small>{sub}</Small> : null}
         </View>
       ) : null}
-      <Pressable accessibilityLabel="minus" onPress={() => onChange(Math.max(min, value - 1))} style={[styles.stepBtn, value <= min && { opacity: 0.3 }]}>
+      <Pressable accessibilityLabel="minus" onPress={() => onChange(Math.max(min, value - 1))} style={[styles.stepBtn, btn, value <= min && { opacity: 0.3 }]}>
         <Ionicons name="remove" size={20} color={colors.text} />
       </Pressable>
       <Text style={styles.stepVal}>{value}</Text>
-      <Pressable accessibilityLabel="plus" onPress={() => onChange(Math.min(max, value + 1))} style={[styles.stepBtn, value >= max && { opacity: 0.3 }]}>
+      <Pressable accessibilityLabel="plus" onPress={() => onChange(Math.min(max, value + 1))} style={[styles.stepBtn, btn, value >= max && { opacity: 0.3 }]}>
         <Ionicons name="add" size={20} color={colors.text} />
       </Pressable>
     </View>

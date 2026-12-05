@@ -1,7 +1,8 @@
 // My spot: today's status ("Closed today"), hours, capacity, offer, price, photos. Closing or shortening hours
 // while bags are inside or bookings are arriving asks for a handover time or to move the arriving bookings.
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -12,7 +13,7 @@ import HoursEditor, { type HoursValue } from '@/components/HoursEditor';
 import PreviewBanner from '@/components/PreviewBanner';
 import { ClosureSheet, OfferCard, SectionHeader, SettingsCard, TodayCard, type Conflict } from '@/components/SpotSettings';
 import StoreSwitcher, { spotStatus } from '@/components/StoreSwitcher';
-import { Banner, Body, Button, Card, ErrorState, ListGroup, ListRow, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title } from '@/components/ui';
+import { Banner, Body, Button, Card, ErrorState, KeyboardRoom, ListGroup, ListRow, Row, Screen, SkeletonList, Small, SpotPhoto, Stepper, Title } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money } from '@/lib/format';
@@ -391,6 +392,7 @@ export default function MySpot() {
             {msg ? <Banner tone={msg.tone} text={msg.text} /> : null}
             {current?.body}
           </ScrollView>
+          <KeyboardRoom />
           {/* A second sheet must open from inside the first one on iPhone, or it never shows. */}
           {section ? closure : null}
         </View>

@@ -29,6 +29,22 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
 - **iPhone:** free Apple ID install with `npm run ios:device` (`docs/INSTALL-IOS.md`). **Don't install to the owner's iPhone unless they ask.**
 - **Explore and guests:** Home is Airbnb style: search sheet (Where, When, Bags, or Ask Halt AI), category chips, map preview, full-screen map (`/explore-map`: locate me, zoom, card carousel) and photo cards. Spots without a host photo show a stand-in photo of their type (`src/lib/stockPhotos.ts`, free Unsplash images). Guests can browse and search without an account; Bookings, Profile and checkout ask them to sign in (`GuestPrompt`, sign-in returns to `next`). This needs migration `…11_guest_browse.sql` and the `plan` function (now accepts guests, rate-limited per IP) deployed.
 
+## Stripe build (5 Dec, after the demo)
+
+- **Stripe account moved to "Halt US" (US sandbox, USD settlement).** The India account (`acct_1UiaFDSl7OXEGr8p`) refused every payout-capable connected account ("card_payments … not supported for … IN"; platform-liable accounts need Accounts v2). On the US account the whole flow was tested with the API: hold $9 → capture $5.50 → transfer $4.40 to a test host (from the charge) → host balance → $2 payout → $2.75 refund with a $2.20 transfer reversal. Travellers are still charged in ₹ (presentment currency); it settles in USD, and host transfers use the settled amount. `npm run stripe:setup` re-created the meter, Teams price, webhook endpoint (secret saved in `.env`), FIRSTBAG and the portal configuration, and writes `.env.stripe` (git-ignored) for `supabase secrets set --env-file .env.stripe`. The 3 profiles' old India `stripe_customer_id`s were cleared. Hosts onboard as US Express accounts (test data); paying real Indian hosts would need Stripe Connect for India or cross-border payouts.
+
+- **Host payouts, Stripe Connect (Express):** `connect_onboard` creates the host's connected account and returns Stripe's onboarding link; `connect_status` refreshes it and returns balance, payouts and an Express dashboard login link (Earnings → "Payouts with Stripe", `src/components/PayoutsCard.tsx`). The scheduler (step 8b) and `connect_status` call `payHost` (`_shared/stripe.ts`): every *available* host ledger line becomes a Transfer (separate charges and transfers, `source_transaction` = the booking's charge, in the currency it settled in). **Connect must be switched on in the Stripe dashboard (test mode)** or account creation fails with "You can only create new accounts if you've signed up for Connect".
+- **Commission:** host keeps 80 % of the price before tax (`HALT_COMMISSION = 0.2` in `logic/pricing.ts`), never below the market's per-bag minimum.
+- **Refunds:** `refund_booking` (host booking screen: 25 %, half, all) refunds the card and takes the host's share back (from the unpaid ledger line, or a transfer reversal if already paid).
+- **Promo codes and saved cards:** Checkout has `allow_promotion_codes` (FIRSTBAG, 20 % off once, created by `npm run stripe:setup`; Halt covers the discount) and shows saved cards.
+- **Teams Customer Portal:** `team_portal` (Teams → Manage billing and invoices); configuration created by `stripe:setup`.
+- **Late travellers / no-shows:** no auto-cancel. Bills start at the booked drop-off time if the traveller is late (`billingStart`). Only when the pick-up time passes with no check-in: `chargeNoShow` captures the first block per bag and releases the rest.
+- **AI on bags removed:** no AI tag reading, description or photo comparison at drop-off/pickup; the tag comes from its QR or is typed; photos in and out stay.
+- **Lost-phone ID check:** host records ID type + last 4 characters and sees the drop-off photos (`manual_release`).
+- **Walk-in bags:** the "Walk-in bags" counter on host Today is gone; only Halt bookings count against capacity.
+- **Worldwide markets:** migration `…017` adds 27 country markets (local currency) and `XX` (USD) for the rest; `marketFor` finds country and time zone offline from the coordinates.
+- **Deploy order:** `db push` (migrations 016 and 017) → `functions deploy` → then publish the app update. The app's ID-check form needs the new `manual_release`.
+
 ## Demo data
 
 `npm run demo:reset` (`scripts/demo-data.mjs`, needs Node ≥ 22.13) fills **only** the account in `OWNER_EMAIL`. That value is in the git-ignored `.env`, never in the repo. The account must be created first by signing up in the app.

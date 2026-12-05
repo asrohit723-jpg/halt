@@ -6,7 +6,20 @@
 // Only touches objects that are Halt's (event name halt_bag_hours, metadata.app = halt, Halt's webhook URL).
 // Test mode only. Prints the price ID for the STRIPE_TEAMS_PRICE_ID function secret.
 
+import { readFileSync, writeFileSync } from 'node:fs';
+
 const KEY = process.env.STRIPE_SECRET_KEY ?? '';
+
+/** Sets KEY=value in .env (replacing an existing line), so secrets never have to be copied by hand. */
+function setEnv(key, value) {
+  const lines = readFileSync('.env', 'utf8').split('\n');
+  const i = lines.findIndex((l) => l.startsWith(`${key}=`));
+  if (i >= 0) lines[i] = `${key}=${value}`;
+  else lines.splice(lines.length - (lines.at(-1) === '' ? 1 : 0), 0, `${key}=${value}`);
+  writeFileSync('.env', lines.join('\n'));
+  process.env[key] = value;
+}
+const readEnv = (key) => process.env[key] ?? '';
 if (!KEY.startsWith('sk_test_') && !KEY.startsWith('rk_test_')) {
   console.error('STRIPE_SECRET_KEY must be a test-mode key (sk_test_…). Nothing was changed.');
   process.exit(1);
@@ -18,7 +31,13 @@ const METER_EVENT = 'halt_bag_hours';
 const PRICE_LOOKUP = 'halt_teams_bag_hour_usd';
 const PRODUCT_KEY = 'teams_bag_storage';
 const UNIT_AMOUNT = 50; // US$0.50 per bag-hour
-const WEBHOOK_EVENTS = ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed'];
+// Every event stripe_webhook handles (bookings, coin packs, Teams, refunds).
+const WEBHOOK_EVENTS = [
+  'checkout.session.completed', 'checkout.session.expired',
+  'payment_intent.amount_capturable_updated', 'payment_intent.succeeded', 'payment_intent.canceled', 'payment_intent.payment_failed',
+  'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.payment_failed', 'charge.refunded',
+];
+const PROMO_CODE = 'FIRSTBAG'; // 20 % off a traveller's first booking, entered on the Checkout page
 
 function form(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -106,7 +125,16 @@ if (price.recurring?.meter !== meter.id || price.recurring?.usage_type !== 'mete
 const endpoints = (await api('GET', 'webhook_endpoints', { limit: 100 })).data;
 const ours = endpoints.find((w) => w.url.includes('/functions/v1/stripe_webhook') && (!PROJECT_URL || w.url.startsWith(PROJECT_URL)));
 if (!ours) {
-  console.log(`! No Halt webhook endpoint found. Add these events to it by hand: ${WEBHOOK_EVENTS.join(', ')}`);
+  // A new Stripe account: create Halt's endpoint and save its signing secret in .env (never printed).
+  if (!PROJECT_URL) throw new Error('EXPO_PUBLIC_SUPABASE_URL is not set');
+  const wh = await api('POST', 'webhook_endpoints', {
+    url: `${PROJECT_URL}/functions/v1/stripe_webhook`,
+    enabled_events: WEBHOOK_EVENTS,
+    description: `${PREFIX}bookings, coins, Teams, refunds`,
+    metadata: { app: 'halt' },
+  });
+  setEnv('STRIPE_WEBHOOK_SECRET', wh.secret);
+  console.log(`✓ created webhook endpoint ${wh.id}; its signing secret is saved in .env as STRIPE_WEBHOOK_SECRET`);
 } else if (ours.enabled_events.includes('*')) {
   console.log('✓ webhook endpoint already receives all events');
 } else {
@@ -119,5 +147,46 @@ if (!ours) {
   }
 }
 
-console.log(`\nSTRIPE_TEAMS_PRICE_ID=${price.id}`);
-console.log(`Set it for the Edge Functions:  npx -y supabase@3.5.0 secrets set STRIPE_TEAMS_PRICE_ID=${price.id}`);
+// 4. Promo code for travellers: a Coupon (20 % off) behind the customer-facing Promotion code FIRSTBAG.
+const promos = (await api('GET', 'promotion_codes', { code: PROMO_CODE, limit: 1 })).data;
+if (promos.length) {
+  console.log(`✓ promotion code ${PROMO_CODE} exists (${promos[0].id})`);
+} else {
+  const coupon = await api('POST', 'coupons', { percent_off: 20, duration: 'once', name: `${PREFIX}First bag 20% off`, metadata: { app: 'halt' } }, 'halt:coupon:firstbag:v1');
+  const promo = await api(
+    'POST',
+    'promotion_codes',
+    { promotion: { type: 'coupon', coupon: coupon.id }, code: PROMO_CODE, restrictions: { first_time_transaction: true }, metadata: { app: 'halt' } },
+    'halt:promo:firstbag:v1',
+  );
+  console.log(`✓ created coupon ${coupon.id} and promotion code ${PROMO_CODE} (${promo.id})`);
+}
+
+// 5. Customer Portal for Teams admins (card, invoices, billing details, cancel at period end).
+const portals = (await api('GET', 'billing_portal/configurations', { is_default: true, limit: 1 })).data;
+if (portals.length) {
+  console.log(`✓ customer portal configuration ${portals[0].id} exists`);
+} else {
+  const c = await api(
+    'POST',
+    'billing_portal/configurations',
+    {
+      business_profile: { headline: `${PREFIX}Teams billing: your card, invoices and plan` },
+      features: {
+        invoice_history: { enabled: true },
+        payment_method_update: { enabled: true },
+        customer_update: { enabled: true, allowed_updates: ['name', 'address', 'tax_id'] },
+        subscription_cancel: { enabled: true, mode: 'at_period_end' },
+      },
+      metadata: { app: 'halt' },
+    },
+    'halt:portal-configuration:v1',
+  );
+  console.log(`✓ created customer portal configuration ${c.id}`);
+}
+
+setEnv('STRIPE_TEAMS_PRICE_ID', price.id);
+console.log(`\nSTRIPE_TEAMS_PRICE_ID=${price.id} (saved in .env)`);
+console.log('Send the Stripe settings to the Edge Functions:');
+console.log('  npx -y supabase@3.5.0 secrets set --env-file .env.stripe   (written next to .env with just the Stripe lines)');
+writeFileSync('.env.stripe', ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_TEAMS_PRICE_ID'].map((k) => `${k}=${readEnv(k)}`).join('\n') + '\n', { mode: 0o600 });

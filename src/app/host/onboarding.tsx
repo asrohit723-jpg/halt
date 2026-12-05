@@ -2,7 +2,8 @@
 // location → hours → space → photos → review. A progress bar on top, Back / Next at the bottom.
 // The place stays `pending` until the Halt team approves it.
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { Image } from 'expo-image';

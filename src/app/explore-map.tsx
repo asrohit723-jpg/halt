@@ -1,7 +1,8 @@
 // Full-screen Explore map: rating pins, zoom and "show my location" buttons, category chips and a
 // card carousel. Swiping the cards moves the map; tapping a pin brings its card up.
 import { useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';

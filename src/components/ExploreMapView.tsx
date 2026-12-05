@@ -1,7 +1,8 @@
 // Full-screen map for Explore: rating pins, a selected pin, zoom and "show me". Apple Maps on iOS
 // (react-native-maps); Leaflet + OpenStreetMap in a WebView on Android, so no Google key is needed.
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from '@/lib/text';
 import MapView, { Marker, type Region } from 'react-native-maps';
 import { WebView } from 'react-native-webview';
 

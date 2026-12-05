@@ -1,12 +1,13 @@
 import { ComponentRef, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import HaltLogo from '@/components/HaltLogo';
-import { Banner, Button, Field, keyboardScrollProps, Segmented } from '@/components/ui';
+import { Banner, Button, Field, KeyboardRoom, keyboardScrollProps, Segmented, useAndroidFieldAboveKeyboard } from '@/components/ui';
 import i18n, { LANGUAGES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { useNow } from '@/lib/useNow';
@@ -57,11 +58,13 @@ export default function SignIn() {
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [formY, setFormY] = useState(0);
+  useAndroidFieldAboveKeyboard(scroller);
 
   if (session) return <Redirect href={dest} />;
 
   // Typing: slide the brand header away so the tabs, email, password and the button all sit above the keyboard.
   function liftForm() {
+    if (Platform.OS === 'android') return; // Android: useAndroidFieldAboveKeyboard scrolls the focused field into view
     setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, formY - insets.top - space.sm), animated: true }), Platform.OS === 'ios' ? 120 : 300);
   }
 
@@ -560,6 +563,7 @@ export default function SignIn() {
           )}
         </View>
       </ScrollView>
+      <KeyboardRoom />
       {/* Keeps the clock readable when the form scrolls under it. */}
       <View
         pointerEvents="none"

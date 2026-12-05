@@ -1,6 +1,6 @@
 // Halt design tokens. Marketplace-style visual language: white canvas, near-black type,
 // soft greys, one deep maroon for primary actions, large rounded photos and soft shadows.
-import { Platform, type ViewStyle } from 'react-native';
+import { Dimensions, Platform, type ViewStyle } from 'react-native';
 
 export const colors = {
   bg: '#FFFFFF',
@@ -29,18 +29,27 @@ export const colors = {
   star: '#222222',
 };
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
+/**
+ * Android phones narrower than an iPhone 17 Pro (402 pt), such as 360–393 dp phones or a larger
+ * display-size setting: slightly smaller side margins and headings so rows fit without cutting text.
+ * iPhone always uses the full sizes.
+ */
+export const NARROW = Platform.OS === 'android' && Dimensions.get('window').width < 400;
+
+export const space = NARROW
+  ? { xs: 4, sm: 8, md: 12, lg: 14, xl: 18, xxl: 26, xxxl: 40 }
+  : { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 };
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
 
 export const type = {
-  hero: { fontSize: 32, lineHeight: 38, fontWeight: '800' as const, color: colors.text, letterSpacing: -0.5 },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.3 },
-  h2: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.2 },
+  hero: { fontSize: NARROW ? 28 : 32, lineHeight: NARROW ? 34 : 38, fontWeight: '800' as const, color: colors.text, letterSpacing: -0.5 },
+  title: { fontSize: NARROW ? 23 : 26, lineHeight: NARROW ? 29 : 32, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.3 },
+  h2: { fontSize: NARROW ? 20 : 22, lineHeight: NARROW ? 26 : 28, fontWeight: '700' as const, color: colors.text, letterSpacing: -0.2 },
   h3: { fontSize: 18, lineHeight: 24, fontWeight: '600' as const, color: colors.text },
   body: { fontSize: 16, lineHeight: 22, color: colors.text },
   small: { fontSize: 14, lineHeight: 19, color: colors.muted },
   tiny: { fontSize: 12, lineHeight: 16, color: colors.muted },
-  big: { fontSize: 44, fontWeight: '800' as const, color: colors.text, letterSpacing: 6 },
+  big: { fontSize: NARROW ? 38 : 44, fontWeight: '800' as const, color: colors.text, letterSpacing: 6 },
 };
 
 export const MIN_TAP = 48;

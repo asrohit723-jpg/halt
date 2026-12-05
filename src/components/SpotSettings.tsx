@@ -1,7 +1,8 @@
 // Building blocks for the host "My spot" tab: section headers, the "closed for today" card, the
 // "before you close" sheet (stay open until a handover time, or move arriving guests) and the offer card.
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 

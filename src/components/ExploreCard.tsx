@@ -1,6 +1,7 @@
 // Spot cards for browsing: a big photo card for the Explore list (Airbnb style) and a compact card
 // for the map's carousel. Both show rating, distance, whether it's open now and the price per bag.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';

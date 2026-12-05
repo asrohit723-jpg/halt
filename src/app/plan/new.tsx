@@ -1,7 +1,8 @@
 // Search sheet, Airbnb style. "Find a spot": three stacked cards (Where, When, Bags), one open at a
 // time, then Search. "Ask Halt AI": describe the day in one sentence, in any language.
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,6 +26,12 @@ const quarter = (t: number) => Math.ceil(t / (15 * 60_000)) * 15 * 60_000;
 const DURATIONS = [2, 4, 6, 8, 12];
 
 /** Places people often leave bags near, per market. */
+/** Cities with Halt spots: one tap to look at spots in another city (e.g. before travelling there). */
+const CITIES = [
+  { name: 'Chennai', lat: 13.0604, lng: 80.2496, market: 'IN' },
+  { name: 'London', lat: 51.5072, lng: -0.1276, market: 'GB' },
+];
+
 const POPULAR: Record<string, { name: string; lat: number; lng: number; kind: 'Airport' | 'Station' | 'Beach' | 'Area'; icon: IconName }[]> = {
   IN: [
     { name: 'Chennai Airport', lat: 12.9941, lng: 80.1709, kind: 'Airport', icon: 'airplane-outline' },
@@ -46,7 +53,8 @@ export default function SearchSheet() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const [tab, setTab] = useState<'search' | 'ai'>(params.mode === 'ai' ? 'ai' : 'search');
   return (
-    <Screen edges={[]} padded={false} scroll={false}>
+    // iPhone shows this as a sheet below the status bar; Android opens it full screen, under the clock.
+    <Screen edges={Platform.OS === 'android' ? ['top'] : []} padded={false} scroll={false}>
       <View style={styles.sheet}>
         <View style={styles.tabs}>
           <View style={{ flexDirection: 'row', gap: space.xl, flex: 1, justifyContent: 'center' }}>
@@ -188,6 +196,10 @@ function FindSpot() {
                 <PlaceRow icon="navigate" tint={colors.info} title={t('explore.nearby')} sub={t('explore.nearbySub')} busy={locating} onPress={useMyLocation} />
                 {(POPULAR[market] ?? POPULAR.IN).map((p) => (
                   <PlaceRow key={p.name} icon={p.icon} title={p.name} sub={t(`explore.kind${p.kind}`)} onPress={() => choose({ name: p.name, lat: p.lat, lng: p.lng })} />
+                ))}
+                <Text style={[styles.label, { marginTop: space.md }]}>{t('explore.cities')}</Text>
+                {CITIES.map((c) => (
+                  <PlaceRow key={c.name} icon="business-outline" title={c.name} sub={t('explore.kindCity')} onPress={() => choose({ name: c.name, lat: c.lat, lng: c.lng })} />
                 ))}
               </>
             )}

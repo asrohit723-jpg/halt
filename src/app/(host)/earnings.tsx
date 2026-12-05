@@ -1,19 +1,15 @@
 // Earnings tab: total for the chosen period, a bar chart (tap a bar for that day), summary tiles, a split by store
 // and the list of earnings. Tapping an earning opens its details.
 import { useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Text } from "@/lib/text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import EarningsChart from "@/components/EarningsChart";
+import PayoutsCard from "@/components/PayoutsCard";
 import PreviewBanner from "@/components/PreviewBanner";
 import {
   Button,
@@ -183,6 +179,8 @@ export default function Earnings() {
             {t("hostStores.allStores", { count: spots.length })}
           </Small>
         ) : null}
+
+        <PayoutsCard currency={cur} />
 
         <View style={{ marginTop: space.md, marginBottom: space.lg }}>
           <Segmented<Period>

@@ -1,5 +1,8 @@
 // The one server-side `maps` module. Google Maps when GOOGLE_MAPS_KEY_SERVER is set, otherwise
 // OpenStreetMap (Photon) for geocoding and straight-line distance × 1.4 for travel time.
+import tzlookup from 'npm:@photostructure/tz-lookup@11.0.0';
+import { getTimezone } from 'npm:countries-and-timezones@3.6.0';
+
 import { fallbackTravelMin, type LatLng } from './logic/geo.ts';
 
 export interface Place extends LatLng {
@@ -70,18 +73,25 @@ export async function geocode(text: string, bias?: LatLng): Promise<Place | null
   return out;
 }
 
-/** Nearest market to a point (for currency, prices and time zone). */
-export function marketFor(p: LatLng) {
-  let best = MARKET_CENTRES[0];
-  let bestD = Infinity;
-  for (const m of MARKET_CENTRES) {
-    const d = (m.centre.lat - p.lat) ** 2 + (m.centre.lng - p.lng) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = m;
-    }
+/**
+ * Countries with their own row in `markets` (local currency and prices). Any other country uses XX,
+ * priced in US dollars. Keep in step with the markets migrations.
+ */
+export const MARKET_CODES = new Set([
+  'IN', 'GB', 'US', 'CA', 'MX', 'BR', 'IE', 'FR', 'DE', 'ES', 'IT', 'NL', 'PT', 'AT', 'BE', 'GR', 'CH',
+  'AE', 'SG', 'TH', 'MY', 'HK', 'AU', 'NZ', 'ZA', 'TR', 'LK', 'NP',
+]);
+
+/** The market (country) and time zone of any point on Earth, offline: time zone from the coordinates, country from the zone. */
+export function marketFor(p: LatLng): { code: string; tz: string } {
+  let tz = 'UTC';
+  try {
+    tz = tzlookup(p.lat, p.lng);
+  } catch {
+    /* open sea: UTC */
   }
-  return best;
+  const country = getTimezone(tz)?.countries?.[0] ?? '';
+  return { code: MARKET_CODES.has(country) ? country : 'XX', tz };
 }
 
 /**

@@ -306,7 +306,7 @@ describe('row level security', () => {
     await expect(as(A, `update profiles set blocked_reason = null`)).rejects.toThrow(/permission denied/);
   });
   it('anonymous users only see markets', async () => {
-    expect((await as(null, 'select * from markets')).rows.length).toBe(1);
+    expect((await as(null, 'select * from markets')).rows.length).toBeGreaterThan(1); // the test market plus the worldwide markets from the migrations
     await expect(as(null, 'select * from spots')).rejects.toThrow(/permission denied/);
   });
 });

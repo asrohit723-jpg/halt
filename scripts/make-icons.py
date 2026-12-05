@@ -50,13 +50,25 @@ def render(path, px, scale, bg, fg, corner=0):
     print('wrote', path)
 
 
+def render_gradient(path, px, scale, top, bottom, fg):
+    """iOS icon: a diagonal maroon gradient (brighter top-left) so it doesn't look dimmed next to glossy icons."""
+    w = px * SS
+    small = Image.new('RGBA', (2, 2))
+    small.putdata([top, tuple((a + b) // 2 for a, b in zip(top, bottom)), tuple((a + b) // 2 for a, b in zip(top, bottom)), bottom])
+    img = small.resize((w, w), Image.BILINEAR)
+    img.paste(Image.new('RGBA', (w, w), fg), (0, 0), mark_mask(px, scale))
+    img.resize((px, px), Image.LANCZOS).convert('RGB').save(path)
+    print('wrote', path)
+
+
 A = 'assets/images/'
-render(A + 'icon.png', 1024, 1.0, MAROON, WHITE)  # iOS rounds the corners itself
+render_gradient(A + 'icon.png', 1024, 1.08, (0xC0, 0x2A, 0x55, 255), (0x6A, 0x12, 0x2B, 255), WHITE)  # iOS rounds the corners itself
 # Android adaptive icon: the launcher crops the foreground to a circle or squircle, so the mark
 # sits inside the 66 dp safe zone of the 108 dp canvas.
 render(A + 'android-icon-foreground.png', 512, 0.72, CLEAR, WHITE)
 render(A + 'android-icon-monochrome.png', 432, 0.72, CLEAR, WHITE)
-render(A + 'android-icon-background.png', 512, 1.0, MAROON, MAROON)
+# Same gradient as the iPhone icon, without the mark (the foreground layer draws it).
+render_gradient(A + 'android-icon-background.png', 512, 0.0, (0xC0, 0x2A, 0x55, 255), (0x6A, 0x12, 0x2B, 255), (0x6A, 0x12, 0x2B, 255))
 # Splash: white mark on the maroon splash background, filling most of the image.
 render(A + 'splash-icon.png', 512, 1.42, CLEAR, WHITE)
 render(A + 'favicon.png', 48, 1.0, MAROON, WHITE, corner=0.22)

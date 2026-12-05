@@ -1,6 +1,7 @@
 // Host booking detail: who is coming, their bags, the custody timeline and the next step for this status.
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import Timeline from '@/components/Timeline';
 import { Avatar, Banner, Button, Chip, ErrorState, IconButton, Row, Screen, SkeletonList, Small, StatusChip } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
-import { dateTime, time } from '@/lib/format';
+import { dateTime, money, time } from '@/lib/format';
 import { BEFORE_STATUSES, isNewRequest, STORED_STATUSES, untilLine } from '@/lib/hostBooking';
 import { useBooking, useBookingExtras } from '@/lib/queries';
 import { colors, radius, shadowSm, space, type } from '@/lib/theme';
@@ -36,6 +37,8 @@ export default function HostBooking() {
   const [busy, setBusy] = useState<'accept' | 'reject' | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [refundReason, setRefundReason] = useState<'damaged' | 'service' | 'mistake' | 'other'>('damaged');
+  const [refunding, setRefunding] = useState(false);
   const tapId = useRef(0);
   const tz = b?.spots.timezone;
 
@@ -55,6 +58,25 @@ export default function HostBooking() {
       </Text>
     </View>
   );
+
+  /** Stripe refund to the traveller's card; the host's share of it comes back from their payout. */
+  async function refund(share: number) {
+    if (!b || refunding) return;
+    const amount = Math.round((b.final_amount ?? 0) * share);
+    if (!(await confirmAsync(t('refund.confirm', { amount: money(amount, b.currency) })))) return;
+    setRefunding(true);
+    setErr(null);
+    try {
+      const r = await callFn<{ refunded: number; currency: string }>('refund_booking', { booking_id: b.id, amount, reason: refundReason }, { requestId: newRequestId() });
+      setNote(t('refund.done', { amount: money(r.refunded, b.currency) }));
+      qc.invalidateQueries({ queryKey: ['booking', b.id] });
+      qc.invalidateQueries({ queryKey: ['host'] });
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setRefunding(false);
+    }
+  }
 
   async function respond(action: 'accept' | 'reject') {
     if (!b || busy) return;
@@ -251,6 +273,24 @@ export default function HostBooking() {
             <Small>{t('hostToday.noBags')}</Small>
           )}
         </View>
+
+        {['released', 'expired'].includes(b.status) && (b.final_amount ?? 0) > 0 && !b.billed_to_team_id ? (
+          <View style={card}>
+            <Text style={type.h3}>{t('refund.title')}</Text>
+            <Small>{t('refund.sub')}</Small>
+            <Small style={{ fontWeight: '700', color: colors.text }}>{t('refund.reason')}</Small>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {(['damaged', 'service', 'mistake', 'other'] as const).map((k) => (
+                <Chip key={k} label={t(`refund.reason_${k}`)} selected={refundReason === k} onPress={() => setRefundReason(k)} />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              <Button title={t('refund.quarter')} variant="secondary" onPress={() => refund(0.25)} disabled={refunding} style={{ flexGrow: 1 }} />
+              <Button title={t('refund.half')} variant="secondary" onPress={() => refund(0.5)} disabled={refunding} style={{ flexGrow: 1 }} />
+              <Button title={t('refund.full')} variant="danger" onPress={() => refund(1)} loading={refunding} style={{ flexGrow: 1 }} />
+            </View>
+          </View>
+        ) : null}
 
         {extras.data?.events?.length ? (
           <View style={card}>

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, ErrorState, IconButton, SkeletonList, SpotPhoto } from '@/components/ui';
+import { Avatar, ErrorState, IconButton, KeyboardRoom, SkeletonList, SpotPhoto } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { markMessagesRead, type ChatMessage, useMessages, useSendMessage } from '@/lib/chat';
 import { time } from '@/lib/format';
@@ -335,6 +336,7 @@ export default function ChatScreen() {
             <Ionicons name="arrow-up" size={22} color={text.trim() ? colors.onAccent : colors.faint} />
           </Pressable>
         </View>
+        <KeyboardRoom />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

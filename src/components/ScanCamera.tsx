@@ -1,7 +1,8 @@
 // Full-width QR scanner for the host Scan tab: live camera, dimmed surroundings, a rounded frame with corner
 // brackets, a sweeping line, an instruction and a torch button. Without camera permission it shows a friendly card.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/lib/text';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult, type PermissionResponse } from 'expo-camera';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';

@@ -123,6 +123,10 @@ Deno.serve(
           description: `Halt booking ${b.booking_code}`,
         },
         metadata: { app: 'halt', booking_id: b.id, kind: 'hold' },
+        // Promo codes (Stripe Coupons + Promotion codes, e.g. FIRSTBAG); Halt covers the discount.
+        allow_promotion_codes: true,
+        // Saved cards: the card from an earlier booking is offered again, so a repeat booking is one tap.
+        saved_payment_method_options: { allow_redisplay_filters: ['always', 'limited', 'unspecified'] },
         client_reference_id: b.id,
         success_url: ret(''),
         cancel_url: ret('&cancelled=1'),

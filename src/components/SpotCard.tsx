@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/lib/text';
 import { useTranslation } from 'react-i18next';
 
 import i18n from '@/i18n';

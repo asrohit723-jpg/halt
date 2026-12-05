@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { BagCamera } from '@/components/HostCamera';
-import { Banner, Body, Button, Card, ErrorState, Field, H2, LinkText, Row, Screen, SkeletonList, Small, Title } from '@/components/ui';
+import { Banner, Body, Button, Card, Chip, ErrorState, Field, H2, LinkText, Row, Screen, SkeletonList, Small, Title } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { money } from '@/lib/format';
@@ -34,6 +34,8 @@ export default function Release() {
   const [pin, setPin] = useState('');
   const [verified, setVerified] = useState(false);
   const [deadPhone, setDeadPhone] = useState(false);
+  const [idType, setIdType] = useState<'passport' | 'national_id' | 'driving_licence' | 'other'>('passport');
+  const [idLast4, setIdLast4] = useState('');
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'success' | 'danger' | 'warning' } | null>(null);
@@ -68,7 +70,7 @@ export default function Release() {
     if (!(await confirmAsync(t('scan.idCheck', { name: b?.first_name ?? '' })))) return;
     setBusy(true);
     try {
-      await callFn('manual_release', { ...ref, id_checked: true });
+      await callFn('manual_release', { ...ref, id_checked: true, id_type: idType, id_last4: idLast4 });
       setVerified(true);
     } catch (e: any) {
       setMsg({ text: e.message, tone: 'danger' });
@@ -117,7 +119,34 @@ export default function Release() {
         deadPhone ? (
           <Card>
             <Body style={{ fontWeight: '700' }}>{t('scan.idCheck', { name: b.first_name ?? '' })}</Body>
-            <Button title={t('scan.idChecked')} onPress={idChecked} loading={busy} />
+            {/* The bags as they were dropped off: the traveller must be able to point them out. */}
+            <Small>{t('scan.idPhotos')}</Small>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {bags.map((g) => (
+                <View key={g.id} style={{ width: 96, gap: 2 }}>
+                  <View style={{ height: 96, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
+                    {g.checkin_url ? <Image source={{ uri: g.checkin_url }} style={{ flex: 1 }} contentFit="cover" /> : null}
+                  </View>
+                  <Small>{g.position}. {g.tag_code}</Small>
+                </View>
+              ))}
+            </Row>
+            <Small style={{ fontWeight: '700', color: colors.text, marginTop: 4 }}>{t('scan.idType')}</Small>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {(['passport', 'national_id', 'driving_licence', 'other'] as const).map((k) => (
+                <Chip key={k} label={t(`scan.idTypes.${k}`)} selected={idType === k} onPress={() => setIdType(k)} />
+              ))}
+            </Row>
+            <Field
+              label={t('scan.idLast4')}
+              hint={t('scan.idLast4Hint')}
+              value={idLast4}
+              onChangeText={(v) => setIdLast4(v.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase())}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={4}
+            />
+            <Button title={t('scan.idChecked')} onPress={idChecked} loading={busy} disabled={idLast4.length !== 4} />
             <LinkText title={t('common.back')} onPress={() => setDeadPhone(false)} />
           </Card>
         ) : (
@@ -161,7 +190,6 @@ export default function Release() {
                       {g.position}. {g.tag_code}
                     </Body>
                   </Row>
-                  {g.description ? <Small>{g.description}</Small> : null}
                 </Card>
               </Pressable>
             );
@@ -190,7 +218,6 @@ export default function Release() {
               </View>
             ))}
           </Row>
-          <Body>{r.compare?.unavailable ? t('scan.aiUnavailable') : r.compare.note}</Body>
         </Card>
       ))}
 

@@ -38,7 +38,7 @@ export default function CheckIn() {
       }
       setLinked((x) => [...x, r.bag]);
       setMsg({
-        text: `${t('scan.linked', { n: r.linked, total: r.total })}${r.bag.description ? ` · ${r.bag.description}` : ` · ${t('scan.aiUnavailable')}`}`,
+        text: t('scan.linked', { n: r.linked, total: r.total }),
         tone: 'success',
       });
     } catch (e: any) {

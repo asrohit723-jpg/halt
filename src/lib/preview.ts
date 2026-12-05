@@ -402,8 +402,7 @@ export async function previewFn(name: string, body: any): Promise<any> {
     case 'check_bag': {
       const n = (linkedCount[body.booking_id] = (linkedCount[body.booking_id] ?? 0) + 1);
       const tags = ['HT-RZK3WA', 'HT-36DF7Q', 'HT-EFHZ4F'];
-      const descs = ['Blue hard-shell suitcase', 'Black backpack', 'Grey duffel bag'];
-      return { bag: { id: `p-bag-${n}`, position: n, tag_code: body.tag_code ?? tags[(n - 1) % 3], description: descs[(n - 1) % 3] }, ai_available: true, matches_qr: 'yes', linked: n, total: 3 };
+      return { bag: { id: `p-bag-${n}`, position: n, tag_code: body.tag_code ?? tags[(n - 1) % 3], description: null }, linked: n, total: 3 };
     }
     case 'pickup_start':
       return body.pickup_code === '000000' ? Promise.reject(Object.assign(new Error('Wrong code.'), { code: 'wrong_code', details: { left: 2 } })) : { verified: true };
@@ -416,13 +415,31 @@ export async function previewFn(name: string, body: any): Promise<any> {
       const remaining = b.bags.filter((x: any) => !x.released_at && !released[x.id]).length;
       return {
         bag: { id: body.bag_id, position: g?.position ?? 1, amount: 14900, checkin_url: null, pickup_url: null },
-        compare: { same_bag: 'yes', visible_change: 'none', note: 'Same bag, no visible change' },
         remaining,
-        receipt: remaining ? null : { total: 29800, host_earned: 14900, currency: 'INR', payment_failed: false },
+        receipt: remaining ? null : { total: 29800, host_earned: 20203, currency: 'INR', payment_failed: false },
       };
     }
     case 'start_checkout':
       return { booking_id: 'b-upcoming', url: '', hold: 39800, currency: 'INR' };
+    case 'connect_status': {
+      // A host whose Stripe payouts are set up: balance, payouts to the bank, dashboard.
+      const day = 86_400;
+      const t0 = Math.floor(Date.now() / 1000);
+      return {
+        connected: true, details_submitted: true, payouts_enabled: true, needs: [], waiting: 20203, currency: 'inr', payout_schedule: 'daily', dashboard_url: null,
+        balance: { available: [{ amount: 64480, currency: 'inr' }], pending: [{ amount: 20203, currency: 'inr' }] },
+        payouts: [
+          { id: 'po_1', amount: 71520, currency: 'inr', status: 'paid', arrival_date: t0 - day },
+          { id: 'po_2', amount: 48160, currency: 'inr', status: 'paid', arrival_date: t0 - 2 * day },
+          { id: 'po_3', amount: 95360, currency: 'inr', status: 'paid', arrival_date: t0 - 3 * day },
+        ],
+      };
+    }
+    case 'connect_onboard':
+    case 'team_portal':
+      return Promise.reject(Object.assign(new Error('Sample data: sign in to set this up with Stripe.'), { code: 'preview' }));
+    case 'refund_booking':
+      return { refunded: body.amount ?? 0, currency: 'INR', host_share: 0, left: 0 };
     default:
       return { ok: true, preview: true };
   }

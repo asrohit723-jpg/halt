@@ -46,7 +46,8 @@ export async function autocomplete(q: string, bias?: { lat: number; lng: number 
       u.searchParams.set('lat', String(bias.lat));
       u.searchParams.set('lon', String(bias.lng));
     }
-    const r = await fetch(u.toString());
+    // Photon refuses Android's default client name (okhttp) with 403, so name the app.
+    const r = await fetch(u.toString(), { headers: { 'User-Agent': 'Halt/1.0 (bag storage app)' } });
     const j = await r.json();
     return (j.features ?? []).map((f: any) => ({
       name: f.properties?.name ?? text,

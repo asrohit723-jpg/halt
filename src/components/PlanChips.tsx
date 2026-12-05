@@ -1,7 +1,8 @@
 // The five chips the AI fills from the sentence. Each one is tappable to correct;
 // a correction re-plans from the fields (no new AI call for understanding).
 import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '@/lib/text';
 import { useTranslation } from 'react-i18next';
 
 import { confirmAsync } from '@/lib/confirm';
@@ -10,7 +11,7 @@ import { fieldsFromPlan, type PlanFields, type PlanResult } from '@/lib/planner'
 import { colors, radius, space } from '@/lib/theme';
 import PlaceSearch from './PlaceSearch';
 import TimePicker from './TimePicker';
-import { Banner, Body, Button, Chip, InfoChip, Row, Small, Stepper } from './ui';
+import { Banner, Body, Button, Chip, InfoChip, KeyboardRoom, Row, Small, Stepper } from './ui';
 
 const TRANSPORTS = ['domestic_flight', 'international_flight', 'train', 'bus', 'other'];
 
@@ -20,6 +21,7 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }} onPress={onClose} />
       <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: space.lg, paddingBottom: space.xxl, gap: space.md }}>
         <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', gap: space.md }}>{children}</View>
+        <KeyboardRoom />
       </View>
     </Modal>
   );

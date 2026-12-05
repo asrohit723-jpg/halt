@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, View } from 'react-native';
+import { Text } from '@/lib/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { autocomplete, type PlaceHit } from '@/lib/maps';
 import { colors, MIN_TAP, space } from '@/lib/theme';
-import { Button, Field, Small } from './ui';
+import { Button, Field, KeyboardRoom, Small } from './ui';
 
 /** Full-screen place search (Places autocomplete, or OpenStreetMap without a Google key). */
 export default function PlaceSearch({
@@ -69,6 +70,7 @@ export default function PlaceSearch({
             )}
           />
           <Button title={t('common.close')} variant="secondary" onPress={onClose} />
+          <KeyboardRoom />
         </View>
       </SafeAreaView>
     </Modal>

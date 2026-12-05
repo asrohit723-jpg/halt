@@ -70,13 +70,14 @@ describe('pricing', () => {
     expect(priceForBag(IN, 26 * H)).toBe(19900 + 4900);
     expect(priceForBag(IN, 48 * H)).toBe(2 * 19900);
   });
-  it('demo: 2 bags for 6 hours = ₹298, host earns ₹149-ish split', () => {
+  it('demo: 2 bags for 6 hours = ₹298, host keeps 80 % of the price before tax', () => {
     const total = 2 * priceForBag(IN, 6 * H);
     expect(total).toBe(29800);
     const s = revenueSplit(IN, total, 2);
     expect(s.net + s.tax).toBe(total);
     expect(s.host + s.platform).toBe(s.net);
     expect(s.host).toBeGreaterThanOrEqual(2 * IN.host_min_per_bag);
+    expect(s.host).toBe(Math.round(s.net * 0.8));
   });
   it('computes hold, tax, minimum and credits', () => {
     expect(holdAmount(IN, 2, 0, 6 * H)).toBe(39800);

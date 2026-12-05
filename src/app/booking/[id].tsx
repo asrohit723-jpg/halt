@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking as RNLinking, Text, View } from 'react-native';
+import { ActivityIndicator, Linking as RNLinking, View } from 'react-native';
+import { Text } from '@/lib/text';
 import * as Location from 'expo-location';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';

@@ -1,6 +1,7 @@
 // Native map: Apple Maps on iOS (react-native-maps, no key needed in Expo Go) with price-pill markers;
 // Leaflet + OpenStreetMap in a WebView on Android, so no Google key is required.
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from '@/lib/text';
 import MapView, { Marker } from 'react-native-maps';
 import { WebView } from 'react-native-webview';
 

@@ -1,6 +1,7 @@
 // Custody timeline: a vertical line with a coloured icon per event, time on the right, grouped by day.
 // The last step is highlighted. Props are unchanged so every screen that shows a booking's history keeps working.
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/lib/text";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 

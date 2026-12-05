@@ -191,7 +191,50 @@ export async function cancelHold(db: SupabaseClient, bookingId: string, reason: 
   await db.from('payments').update({ status: 'canceled' }).eq('id', p.id);
 }
 
+/**
+ * A traveller who never came by their pick-up time. The booking is never cancelled for lateness; once
+ * the pick-up time has passed without a check-in, Halt charges the first block per bag (the space was
+ * kept for them), splits it with the host like any stay and releases the rest of the hold.
+ * Company (Teams) and coin bookings are simply closed with nothing charged.
+ */
+export async function chargeNoShow(db: SupabaseClient, b: any) {
+  const m = await getSpotMarket(db, b.market_code, b.spot_id);
+  const hold = await holdPayment(db, b.id);
+  const pi = hold?.stripe_payment_intent_id as string | undefined;
+  let charged = 0;
+  if (!b.billed_to_team_id && pi && !['canceled', 'captured', 'succeeded'].includes(hold.status)) {
+    const fee = Math.min(captureAmount(m, m.first_block_price * b.bag_count).amount, hold.held_amount);
+    try {
+      const res = await stripe().paymentIntents.capture(pi, { amount_to_capture: fee }, { idempotencyKey: idem(b.id, 'no_show') });
+      charged = res.amount_received ?? fee;
+      await db.from('payments').update({ status: 'captured', captured_amount: charged, stripe_charge_id: (res.latest_charge as string) ?? null }).eq('id', hold.id);
+    } catch (e) {
+      console.warn('no-show capture', (e as Error).message);
+    }
+  }
+  if (!charged) await cancelHold(db, b.id, 'abandoned');
+  await transition(db, b.id, 'expired');
+  await db.from('bookings').update({ final_amount: charged }).eq('id', b.id);
+  if (charged) {
+    const split = revenueSplit(m, charged, b.bag_count);
+    const { data: spot } = await db.from('spots').select('owner_id').eq('id', b.spot_id).single();
+    const availableAt = new Date(Date.now() + 24 * 3_600_000).toISOString();
+    await db.from('ledger_entries').insert([
+      { booking_id: b.id, host_id: spot?.owner_id, party: 'host', amount: split.host, currency: b.currency, status: 'on_hold', available_at: availableAt },
+      { booking_id: b.id, party: 'platform', amount: split.platform, currency: b.currency, status: 'on_hold', available_at: availableAt },
+    ]);
+  }
+  await addEvent(db, b.id, 'expired', null, { reason: 'no_show', charged });
+  return charged;
+}
+
 /** Prices one bag from its own check-in to its release. */
+/** When a bag's bill starts: the booked drop-off time if the traveller arrived late, else check-in. */
+export function billingStart(checkedInAt: string, bookedDropAt?: string | null): string {
+  if (!bookedDropAt) return checkedInAt;
+  return Date.parse(bookedDropAt) < Date.parse(checkedInAt) ? bookedDropAt : checkedInAt;
+}
+
 export function bagPrice(m: MarketPricing, checkedInAt: string, releasedAt: number) {
   return priceForBag(m, releasedAt - Date.parse(checkedInAt));
 }
@@ -284,12 +327,14 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
     else coinsUsed = r.data as number;
     fromCredits = coinMoney(coinsUsed, cv, total);
   }
-  let fromCard = total - fromCredits;
+  const hold = await holdPayment(db, bookingId);
+  // A promo code entered at Checkout comes off what the traveller pays; Halt covers it, the host's share is unchanged.
+  const discount = Math.min(hold?.discount_amount ?? 0, total - fromCredits);
+  let fromCard = total - fromCredits - discount;
   const cap = captureAmount(m, fromCard);
   const raisedToMinimum = cap.raisedToMinimum;
-  fromCard = cap.amount;
+  fromCard = fromCard > 0 ? cap.amount : 0;
 
-  const hold = await holdPayment(db, bookingId);
   let captured = 0;
   let failed = false;
   let stripeFee = 0;
@@ -311,9 +356,13 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
         { idempotencyKey: idem(bookingId, 'capture') },
       );
       captured = res.amount_received ?? onHold;
-      const bt = (res.latest_charge as any)?.balance_transaction;
+      const charge = res.latest_charge as any;
+      const bt = charge?.balance_transaction;
       if (bt && typeof bt === 'object') stripeFee += bt.fee ?? 0;
-      await db.from('payments').update({ status: 'captured', captured_amount: captured }).eq('id', hold.id);
+      await db
+        .from('payments')
+        .update({ status: 'captured', captured_amount: captured, stripe_charge_id: typeof charge === 'string' ? charge : (charge?.id ?? null) })
+        .eq('id', hold.id);
 
       const above = fromCard - onHold;
       if (above > 0) {
@@ -350,7 +399,7 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
   const { count: ledgerRows } = await db.from('ledger_entries').select('id', { count: 'exact', head: true }).eq('booking_id', bookingId);
   if (!ledgerRows) await db.from('ledger_entries').insert([
     { booking_id: bookingId, host_id: b.spots.owner_id, party: 'host', amount: split.host, currency: b.currency, status: 'on_hold', available_at: availableAt },
-    { booking_id: bookingId, party: 'platform', amount: split.platform - stripeFee, currency: b.currency, status: 'on_hold', available_at: availableAt },
+    { booking_id: bookingId, party: 'platform', amount: split.platform - stripeFee - discount, currency: b.currency, status: 'on_hold', available_at: availableAt },
     ...(stripeFee ? [{ booking_id: bookingId, party: 'stripe_fee', amount: stripeFee, currency: b.currency, status: 'paid' }] : []),
   ]);
 
@@ -386,6 +435,7 @@ export async function settleBooking(db: SupabaseClient, bookingId: string, actor
     coins_used: coinsUsed,
     coins_earned: coinsEarned,
     from_card: failed ? 0 : fromCard,
+    discount,
     captured,
     hold: b.hold_amount,
     host_earned: split.host,

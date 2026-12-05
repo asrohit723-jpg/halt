@@ -2,8 +2,9 @@
 // throttled to once a minute, so the checks still run when pg_cron is unavailable.
 import { corsHeaders, json } from '../_shared/http.ts';
 import { serviceClient } from '../_shared/db.ts';
-import { addEvent, cancelHold, getMarket, meterTeamBag, transition } from '../_shared/booking.ts';
+import { addEvent, cancelHold, chargeNoShow, getMarket, meterTeamBag, transition } from '../_shared/booking.ts';
 import { BUCKET } from '../_shared/photos.ts';
+import { payHost } from '../_shared/stripe.ts';
 
 // Supabase Edge Runtime global: keeps the worker alive until the promise settles.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -24,19 +25,19 @@ async function run() {
   }
   out.expired_pending = pend?.length ?? 0;
 
-  // 2. Late-arrival reminder (drop + 15 min) and no-show expiry (drop + 60 min, or the extended window).
+  // 2. Late-arrival reminder (drop + 15 min). A late traveller keeps the booking and pays from the booked
+  //    drop-off time; only when the pick-up time has passed without a check-in is it a no-show, charged
+  //    the first block per bag (chargeNoShow).
   const { data: waiting } = await db
     .from('bookings')
-    .select('id, drop_at, drop_window_until, late_eta, reminders, status')
+    .select('*')
     .in('status', ['reserved', 'confirmed'])
     .lt('drop_at', iso(now - 15 * 60_000));
   let noShows = 0;
   for (const b of waiting ?? []) {
-    const deadline = b.drop_window_until ? Date.parse(b.drop_window_until) : Date.parse(b.drop_at) + 60 * 60_000;
-    if (now > deadline && !(b.late_eta && Date.parse(b.drop_window_until ?? b.drop_at) > now)) {
-      await transition(db, b.id, 'expired');
-      await cancelHold(db, b.id, 'abandoned');
-      await addEvent(db, b.id, 'expired', null, { reason: 'no_show' });
+    const deadline = Math.max(Date.parse(b.collect_by), b.drop_window_until ? Date.parse(b.drop_window_until) : 0);
+    if (now > deadline) {
+      await chargeNoShow(db, b);
       noShows++;
     } else if (!(b.reminders as any)?.late) {
       await db.from('bookings').update({ reminders: { ...(b.reminders as object), late: iso(now) } }).eq('id', b.id);
@@ -106,6 +107,16 @@ async function run() {
     const { data: b } = await db.from('bookings').select('flagged').eq('id', e.booking_id).maybeSingle();
     if (!b?.flagged) await db.from('ledger_entries').update({ status: 'available' }).eq('id', e.id);
   }
+
+  // 8b. Pay hosts: every available host share goes to the host's Stripe connected account (Transfer);
+  //     Stripe then pays it out to their bank. Hosts who haven't finished Stripe onboarding keep it
+  //     as "available" until they do.
+  const { data: owed } = await db.from('ledger_entries').select('host_id').eq('party', 'host').eq('status', 'available').is('stripe_transfer_id', null).gt('amount', 0).limit(500);
+  let transfers = 0;
+  for (const hostId of new Set((owed ?? []).map((r) => r.host_id).filter(Boolean))) {
+    transfers += (await payHost(db, hostId as string)).paid;
+  }
+  out.host_transfers = transfers;
 
   // 9. Delete bag photos past retention (30 days; 90 for flagged bookings).
   const { data: old } = await db

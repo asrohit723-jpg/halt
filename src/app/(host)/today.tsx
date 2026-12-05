@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 
 import PreviewBanner from '@/components/PreviewBanner';
 import StoreSwitcher from '@/components/StoreSwitcher';
-import { Toggle, Avatar, Banner, Button, EmptyState, ErrorState, Hero, PillTabs, Row, SkeletonList, Small, StatusChip, Stepper } from '@/components/ui';
+import { Toggle, Avatar, Banner, Button, EmptyState, ErrorState, Hero, PillTabs, Row, SkeletonList, Small, StatusChip } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
 import { time } from '@/lib/format';
@@ -108,7 +109,6 @@ export default function Today() {
   const now = useNow();
   const today = spot ? localDateString(now, spot.timezone) : '';
   // What the host just tapped, shown at once while the server catches up (null = show the saved value).
-  const [outside, setOutside] = useState<number | null>(null);
   const [fullOpt, setFullOpt] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -116,12 +116,10 @@ export default function Today() {
   const chain = useRef<Promise<void>>(Promise.resolve());
   const latest = useRef({ full: 0, held: 0 });
   const unsaved = useRef(0);
-  const heldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Switching store starts from a clean slate (own tab, own capacity values).
   const [seenSpot, setSeenSpot] = useState(spot?.id);
   if (spot?.id !== seenSpot) {
     setSeenSpot(spot?.id);
-    setOutside(null);
     setFullOpt(null);
     setTab(null);
     setErr(null);
@@ -155,7 +153,7 @@ export default function Today() {
     setSaving(true);
     setErr(null);
     const spotKey = { queryKey: ['host', 'spot'] };
-    const settle = () => (token === latest.current[field] ? (field === 'full' ? setFullOpt(null) : setOutside(null)) : undefined);
+    const settle = () => (token === latest.current[field] ? (field === 'full' ? setFullOpt(null) : undefined) : undefined);
     chain.current = chain.current
       .then(async () => {
         if (token !== latest.current[field]) return; // a newer tap replaces this one
@@ -194,8 +192,8 @@ export default function Today() {
   const bagsHeld = inside.reduce((a, b) => a + b.bags.filter((g) => !g.released_at).length, 0);
   const live = spot?.status !== 'pending'; // a store under review has no guests or controls yet (a paused one still shows its open guests)
   const full = fullOpt ?? spot?.full_today_date === today;
-  const heldOutside = outside ?? (spot?.held_outside_date === today ? spot.held_outside_halt : 0);
-  const freeSlots = spot ? Math.max(0, spot.capacity - bagsHeld - heldOutside) : 0;
+  // Only bags booked through Halt are counted: anything a shop keeps outside Halt is its own business.
+  const freeSlots = spot ? Math.max(0, spot.capacity - bagsHeld) : 0;
 
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: 'requests', label: t('host.requests'), count: requests.length },
@@ -331,12 +329,6 @@ export default function Today() {
                   backgroundColor: colors.accent,
                 }}
               />
-              <View
-                style={{
-                  flex: Math.min(heldOutside, Math.max(0, spot.capacity - bagsHeld)),
-                  backgroundColor: colors.faint,
-                }}
-              />
               <View style={{ flex: freeSlots }} />
             </View>
             <View style={{ height: 1, backgroundColor: colors.border }} />
@@ -354,21 +346,6 @@ export default function Today() {
               />
             </Row>
 
-            <View style={{ height: 1, backgroundColor: colors.border }} />
-            <Stepper
-              label={t('hostToday.walkInTitle')}
-              sub={t('hostToday.walkInShort')}
-              value={heldOutside}
-              min={0}
-              max={spot.capacity}
-              onChange={(v) => {
-                setOutside(v);
-                if (heldTimer.current) clearTimeout(heldTimer.current);
-                const sid = spot.id;
-                const day = today;
-                heldTimer.current = setTimeout(() => saveCapacity(sid, day, 'held', v), 600); // wait until the taps settle
-              }}
-            />
           </View>
         ) : null}
 

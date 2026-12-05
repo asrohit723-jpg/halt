@@ -1,7 +1,8 @@
 // A spot opened from Home's map or list, before any plan: its details plus a booking bar (bags and a
 // pick-up time). "Book here" asks the planner for this spot at that time, then opens checkout.
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/lib/text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ import { toNearby, useSpotRows } from '@/lib/nearby';
 import { usePlanner } from '@/lib/planner';
 import { useMarkets } from '@/lib/queries';
 import { useApp } from '@/lib/store';
-import { colors, radius, space, type } from '@/lib/theme';
+import { colors, NARROW, radius, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
 
 const H = 3_600_000;
@@ -86,19 +87,20 @@ export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string
       {/* Drop off → pick up, and how many bags. Pick-up is the latest time the traveller comes back. */}
       <View style={styles.times}>
         <View style={styles.timeCell}>
-          <Text style={styles.timeLabel}>{t('explore.dropAt')}</Text>
-          <Text style={styles.timeValue}>{dropAt > now + 60_000 ? time(dropAt, tz) : t('explore.now')}</Text>
+          <Text style={styles.timeLabel} numberOfLines={1}>{t('explore.dropAt')}</Text>
+          <Text style={styles.timeValue} numberOfLines={1}>{dropAt > now + 60_000 ? time(dropAt, tz) : t('explore.now')}</Text>
         </View>
-        <Ionicons name="arrow-forward" size={16} color={colors.faint} />
+        {/* Narrow Android phones: no arrow and smaller bag buttons, so the pick-up time fits on one line. */}
+        {NARROW ? null : <Ionicons name="arrow-forward" size={16} color={colors.faint} />}
         <Pressable onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityHint={t('explore.pickupHelp')} style={[styles.timeCell, styles.timeEdit]}>
-          <Text style={styles.timeLabel}>{t('explore.pickupShort')}</Text>
+          <Text style={styles.timeLabel} numberOfLines={1}>{t('explore.pickupShort')}</Text>
           <Row style={{ gap: 4 }}>
-            <Text style={styles.timeValue}>{time(pick, tz)}</Text>
+            <Text style={[styles.timeValue, { flexShrink: 1 }]}>{time(pick, tz)}</Text>
             <Ionicons name="chevron-down" size={14} color={colors.muted} />
           </Row>
         </Pressable>
         <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: colors.border }} />
-        <Stepper value={bags} min={1} max={20} onChange={setBags} />
+        <Stepper value={bags} min={1} max={20} onChange={setBags} compact={NARROW} />
       </View>
       <Text style={{ fontSize: 12, color: colors.muted, marginTop: -4 }}>{t('explore.pickupHelp')}</Text>
       <Button title={t('explore.bookHere')} icon="bag-check-outline" loading={planner.busy} onPress={book} testID="book-here" />

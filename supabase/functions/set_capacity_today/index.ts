@@ -17,6 +17,7 @@ Deno.serve(
     }
     if (!Object.keys(patch).length) throw new HttpError(400, 'invalid_input', 'Nothing to change.');
     const out = must(await db.from('spots').update(patch).eq('id', s.id).select('full_today_date, held_outside_halt, held_outside_date').single());
+    await db.from('plan_cache').delete().gt('expires_at', '1970-01-01'); // "We're full" shows to travellers at once
     return out;
   }),
 );

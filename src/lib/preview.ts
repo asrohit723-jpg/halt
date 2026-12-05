@@ -401,8 +401,7 @@ export async function previewFn(name: string, body: any): Promise<any> {
     }
     case 'check_bag': {
       const n = (linkedCount[body.booking_id] = (linkedCount[body.booking_id] ?? 0) + 1);
-      const tags = ['HT-RZK3WA', 'HT-36DF7Q', 'HT-EFHZ4F'];
-      return { bag: { id: `p-bag-${n}`, position: n, tag_code: body.tag_code ?? tags[(n - 1) % 3], description: null }, linked: n, total: 3 };
+      return { bag: { id: `p-bag-${n}`, position: n, tag_code: null, description: null }, linked: n, total: 3 };
     }
     case 'pickup_start':
       return body.pickup_code === '000000' ? Promise.reject(Object.assign(new Error('Wrong code.'), { code: 'wrong_code', details: { left: 2 } })) : { verified: true };

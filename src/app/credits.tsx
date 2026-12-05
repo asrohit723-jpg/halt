@@ -13,6 +13,7 @@ import { callFn, newRequestId } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useMarkets, useWallet } from '@/lib/queries';
 import { colors, radius, space, type } from '@/lib/theme';
+import { webUrl } from '@/lib/web';
 import { packCoins } from '@shared/pricing.ts';
 
 /**
@@ -40,7 +41,7 @@ export default function Wallet() {
     setBusy(k);
     setErr(null);
     try {
-      const returnBase = Platform.OS === 'web' ? `${window.location.origin}/credits` : Linking.createURL('credits');
+      const returnBase = Platform.OS === 'web' ? webUrl('credits') : Linking.createURL('credits');
       const r = await callFn<{ url: string }>('buy_credits', { market, amount, return_base: returnBase }, { requestId: (rid.current[k] ??= newRequestId()) });
       if (Platform.OS === 'web') return window.location.assign(r.url);
       await WebBrowser.openAuthSessionAsync(r.url, returnBase, { preferEphemeralSession: true }); // no "wants to use stripe.com to Sign In" alert

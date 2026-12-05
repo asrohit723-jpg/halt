@@ -119,7 +119,8 @@ export default function Earnings() {
   const avg = mine.length ? Math.round(total / mine.length / 100) * 100 : 0;
   const buckets = buildBuckets(mine, days, now);
   const weekly = days > 31;
-  const byStatus = (s: string) => sum(mine.filter((r) => r.status === s));
+  // All time, not just this period: what is still on hold, waiting to be sent, or already sent.
+  const held = (s: string) => sum(all.filter((r) => r.currency === cur && r.status === s));
   const picked = sel != null ? buckets[sel] : null;
   const pickedLabel = picked
     ? weekly
@@ -179,8 +180,6 @@ export default function Earnings() {
             {t("hostStores.allStores", { count: spots.length })}
           </Small>
         ) : null}
-
-        <PayoutsCard currency={cur} />
 
         <View style={{ marginTop: space.md, marginBottom: space.lg }}>
           <Segmented<Period>
@@ -250,6 +249,9 @@ export default function Earnings() {
                 </Text>
               ))}
             </View>
+
+            {/* The host's money: on hold → being sent → sent to Stripe, plus Stripe payouts. */}
+            <PayoutsCard currency={cur} onHold={held("on_hold")} ready={held("available")} sent={held("paid")} />
 
             {/* Chart */}
             <View
@@ -338,87 +340,6 @@ export default function Earnings() {
                 value={money(avg, cur)}
               />
             </View>
-            <View
-              style={{
-                marginTop: space.md,
-                backgroundColor: colors.bg,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: colors.border,
-                padding: space.lg,
-              }}
-            >
-              <Text
-                style={[
-                  type.body,
-                  { fontWeight: "700", marginBottom: space.md },
-                ]}
-              >
-                {t("hostMoney.payoutStatus")}
-              </Text>
-              <View style={{ flexDirection: "row", gap: space.sm }}>
-                {(["paid", "available", "on_hold"] as const).map((s) => {
-                  const c =
-                    s === "available"
-                      ? colors.success
-                      : s === "paid"
-                        ? colors.info
-                        : colors.warning;
-                  const bg =
-                    s === "available"
-                      ? colors.successSoft
-                      : s === "paid"
-                        ? colors.infoSoft
-                        : colors.warningSoft;
-                  return (
-                    <View
-                      key={s}
-                      style={{
-                        flex: 1,
-                        backgroundColor: bg,
-                        borderRadius: radius.md,
-                        padding: space.md,
-                        gap: 2,
-                      }}
-                    >
-                      <View
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 6,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: 4,
-                            backgroundColor: c,
-                          }}
-                        />
-                        <Text
-                          style={{ color: c, fontSize: 13, fontWeight: "700" }}
-                        >
-                          {t(`earnings.${s}`)}
-                        </Text>
-                      </View>
-                      <Text
-                        style={{
-                          color: colors.text,
-                          fontSize: 16,
-                          fontWeight: "800",
-                        }}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                      >
-                        {money(byStatus(s), cur)}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-
             {/* Per store */}
             {spots.length > 1 ? (
               <View style={{ marginTop: space.xl }}>

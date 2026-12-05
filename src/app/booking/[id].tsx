@@ -275,7 +275,8 @@ export default function BookingScreen() {
                 },
                 shadow,
               ]}>
-              <QRCode value={qr.qr} size={200} />
+              {/* Low error correction = fewer, bigger squares, plus a white margin: much easier for a camera to read off a screen. */}
+              <QRCode value={qr.qr} size={240} ecl="L" quietZone={12} backgroundColor="#FFFFFF" color="#000000" />
               <Text
                 style={{
                   fontSize: 30,
@@ -330,7 +331,7 @@ export default function BookingScreen() {
                     key={g.id}
                     icon={g.released_at ? 'checkmark-circle' : 'briefcase-outline'}
                     title={g.description ?? t('booking.bagN', { n: g.position })}
-                    subtitle={`${g.tag_code}${g.released_at ? ` · ${t('status.released')}` : ''}`}
+                    subtitle={g.released_at ? t('status.released') : t('status.checked_in')}
                     right={<View />}
                   />
                 ))}

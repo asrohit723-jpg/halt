@@ -14,6 +14,7 @@ import { callFn, newRequestId } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useTeam } from '@/lib/queries';
 import { colors, space, type } from '@/lib/theme';
+import { webUrl } from '@/lib/web';
 
 /**
  * Halt for Teams: a company abroad subscribes once (Stripe Checkout, subscription mode, metered
@@ -40,7 +41,7 @@ export default function Teams() {
     setBusy('create');
     setErr(null);
     try {
-      const returnBase = Platform.OS === 'web' ? `${window.location.origin}/teams` : Linking.createURL('teams');
+      const returnBase = Platform.OS === 'web' ? webUrl('teams') : Linking.createURL('teams');
       const r = await callFn<{ url: string }>('team_create', { name: companyName.trim(), return_base: returnBase }, { requestId: rid.current.create });
       rid.current.create = newRequestId();
       if (Platform.OS === 'web') return window.location.assign(r.url);
@@ -59,7 +60,7 @@ export default function Teams() {
   async function openPortal() {
     setErr(null);
     try {
-      const back = Platform.OS === 'web' ? `${window.location.origin}/teams` : Linking.createURL('teams');
+      const back = Platform.OS === 'web' ? webUrl('teams') : Linking.createURL('teams');
       const r = await callFn<{ url: string }>('team_portal', { return_url: back }, { mutating: false });
       if (Platform.OS === 'web') return window.location.assign(r.url);
       await WebBrowser.openAuthSessionAsync(r.url, back, { preferEphemeralSession: true });

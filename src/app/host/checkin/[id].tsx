@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { BagCamera } from '@/components/HostCamera';
-import { Banner, Body, Button, Card, ErrorState, Row, Screen, SkeletonList, Small, Stepper, Title } from '@/components/ui';
+import { Banner, Body, Button, Card, ErrorState, LinkText, Row, Screen, SkeletonList, Small, Stepper, Title } from '@/components/ui';
 import { callFn, newRequestId } from '@/lib/api';
 import { space } from '@/lib/theme';
 
@@ -16,22 +16,26 @@ export default function CheckIn() {
     queryKey: ['host', 'scan', id],
     queryFn: () => callFn<any>('checkin_scan', { ...(qr ? { qr } : { code }), purpose: 'checkin' }, { mutating: false }),
   });
-  const [linked, setLinked] = useState<{ position: number; tag_code: string; description: string | null }[]>([]);
+  const [linked, setLinked] = useState<{ position: number; tag_code: string | null }[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'success' | 'danger' | 'warning' } | null>(null);
   const [more, setMore] = useState(0);
+  const [showMore, setShowMore] = useState(false);
+  const [asking, setAsking] = useState(false);
   const doneId = useRef(newRequestId());
 
   const b = q.data?.booking;
-  const already = (q.data?.bags ?? []) as { position: number; tag_code: string; description: string | null }[];
-  const all = [...already, ...linked.filter((l) => !already.some((a) => a.tag_code === l.tag_code))];
-  const total = Math.max(b?.bag_count ?? 0, b?.pending_bag_count ?? 0);
+  const already = (q.data?.bags ?? []) as { position: number; tag_code: string | null }[];
+  const all = [...already, ...linked.filter((l) => !already.some((a) => a.position === l.position))];
+  // Only the booked (or traveller-approved) bags: a request for more counts once the traveller approves it.
+  const total = b?.bag_count ?? 0;
+  const asked = b?.pending_bag_count && b.pending_bag_count > total ? b.pending_bag_count : null;
 
-  async function capture(tag: string | null, photo: string) {
+  async function capture(photo: string) {
     setBusy(true);
     setMsg(null);
     try {
-      const r = await callFn<any>('check_bag', { booking_id: id, photo, tag_code: tag, typed_code: null });
+      const r = await callFn<any>('check_bag', { booking_id: id, photo });
       if (r.retake) {
         setMsg({ text: t('scan.retake'), tone: 'warning' });
         return;
@@ -63,12 +67,17 @@ export default function CheckIn() {
   }
 
   async function requestMore() {
+    if (asking) return; // one request per tap, however fast the taps come
+    setAsking(true);
     try {
       await callFn('checkin_complete', { booking_id: id, action: 'request_more', count: (b?.bag_count ?? 1) + more });
-      setMsg({ text: t('booking.approveMore', { count: (b?.bag_count ?? 1) + more }), tone: 'warning' });
+      setShowMore(false);
+      setMore(0);
       q.refetch();
     } catch (e: any) {
       setMsg({ text: e.message, tone: 'danger' });
+    } finally {
+      setAsking(false);
     }
   }
 
@@ -82,29 +91,30 @@ export default function CheckIn() {
       <Title>{t('scan.checkinFor', { name: b.first_name ?? '', bags: t('common.bags', { count: b.bag_count }) })}</Title>
       {b.collector_name ? <Small>{t('host.collectorIs', { name: b.collector_name })}</Small> : null}
       {all.map((g) => (
-        <Card key={g.tag_code} style={{ paddingVertical: space.md }}>
-          <Body style={{ fontWeight: '700' }}>
-            ✓ {t('booking.bagStored', { n: g.position, tag: g.tag_code, desc: g.description ?? '—' })}
-          </Body>
+        <Card key={g.position} style={{ paddingVertical: space.md }}>
+          <Body style={{ fontWeight: '700' }}>✓ {t('booking.bagStored', { n: g.position, tag: g.tag_code ? ` · ${g.tag_code}` : '' })}</Body>
         </Card>
       ))}
       {msg ? <Banner text={msg.text} tone={msg.tone} /> : null}
       {next <= total ? (
-        <BagCamera
-          busy={busy}
-          onCapture={capture}
-          skipTags={all.map((g) => g.tag_code)}
-          hint={t('scan.pointAtBag', { n: next, total })}
-        />
+        <BagCamera busy={busy} onCapture={capture} hint={t('scan.photoBag', { n: next, total })} />
       ) : null}
-      <Card style={{ marginTop: space.lg }}>
-        <Small>{t('scan.more')}</Small>
-        <Row>
-          <Stepper value={more} min={0} max={10} onChange={setMore} />
-          <Button title={t('common.confirm')} variant="secondary" style={{ flex: 1 }} disabled={!more} onPress={requestMore} />
-        </Row>
-        <Small>{t('scan.fewer')}: {t('scan.finish')}</Small>
-      </Card>
+      {asked ? (
+        <Banner tone="info" text={t('scan.waitingApproval', { count: asked, name: b.first_name ?? '' })} />
+      ) : null}
+      {asked ? <LinkText title={t('common.retry')} onPress={() => q.refetch()} /> : null}
+      {/* Rare case, kept out of the way so it isn't tapped by accident: the guest brought more bags. */}
+      {!asked && !showMore ? <LinkText title={t('scan.moreQuestion')} onPress={() => setShowMore(true)} style={{ marginTop: space.lg }} /> : null}
+      {showMore ? (
+        <Card style={{ marginTop: space.lg }}>
+          <Small>{t('scan.moreHow')}</Small>
+          <Row>
+            <Stepper value={more} min={0} max={10} onChange={setMore} />
+            <Button title={t('scan.askApproval')} variant="secondary" style={{ flex: 1 }} disabled={!more} loading={asking} onPress={requestMore} />
+          </Row>
+          <LinkText title={t('common.cancel')} onPress={() => setShowMore(false)} />
+        </Card>
+      ) : null}
     </Screen>
   );
 }

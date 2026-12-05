@@ -18,6 +18,7 @@ import { useMarkets, useTeam, useWallet } from '@/lib/queries';
 import { useApp } from '@/lib/store';
 import { colors, radius, space, type } from '@/lib/theme';
 import { useNow } from '@/lib/useNow';
+import { webUrl } from '@/lib/web';
 import { coinsFor, taxPortion } from '@shared/pricing.ts';
 import GuestPrompt from '@/components/GuestPrompt';
 
@@ -65,7 +66,7 @@ function Reserve() {
     setBusy(true);
     setErr(null);
     try {
-      const returnBase = Platform.OS === 'web' ? `${window.location.origin}/booking/` : Linking.createURL('booking/');
+      const returnBase = Platform.OS === 'web' ? webUrl('booking/') : Linking.createURL('booking/');
       const res = await callFn<{ booking_id: string; url: string | null; paid_with: 'card' | 'coins' | 'team' }>(
         'start_checkout',
         {

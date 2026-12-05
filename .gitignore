@@ -56,3 +56,4 @@ supabase/functions/.env
 /.expo-updates
 /android-build.log
 /dist
+dist-web/

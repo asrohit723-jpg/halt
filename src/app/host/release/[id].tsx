@@ -16,7 +16,7 @@ import { colors, radius } from '@/lib/theme';
 interface Bag {
   id: string;
   position: number;
-  tag_code: string;
+  tag_code: string | null;
   description: string | null;
   released_at: string | null;
   checkin_url: string | null;
@@ -79,18 +79,15 @@ export default function Release() {
     }
   }
 
-  async function capture(tag: string | null, photo: string) {
-    const bag = tag ? leaving.find((g) => g.tag_code === tag) : leaving[0];
-    if (!bag) {
-      setMsg({ text: tag ?? '', tone: 'warning' });
-      return;
-    }
+  async function capture(photo: string) {
+    const bag = leaving[0];
+    if (!bag) return;
     setBusy(true);
     setMsg(null);
     try {
       const r = await callFn<any>(
         'release_bag',
-        { booking_id: id, bag_id: bag.id, tag_code: tag ?? bag.tag_code, photo },
+        { booking_id: id, bag_id: bag.id, photo },
         { requestId: (rids.current[bag.id] ??= newRequestId()) },
       );
       setResults((x) => ({ ...x, [bag.id]: r }));
@@ -127,7 +124,7 @@ export default function Release() {
                   <View style={{ height: 96, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface }}>
                     {g.checkin_url ? <Image source={{ uri: g.checkin_url }} style={{ flex: 1 }} contentFit="cover" /> : null}
                   </View>
-                  <Small>{g.position}. {g.tag_code}</Small>
+                  <Small>{t('scan.bagN', { n: g.position })}</Small>
                 </View>
               ))}
             </Row>
@@ -186,21 +183,14 @@ export default function Release() {
                 <Card style={{ borderColor: on ? colors.ink : colors.border, borderWidth: on ? 2 : 1 }}>
                   <Row>
                     <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={colors.text} />
-                    <Body style={{ fontWeight: '700' }}>
-                      {g.position}. {g.tag_code}
-                    </Body>
+                    <Body style={{ fontWeight: '700' }}>{t('scan.bagN', { n: g.position })}</Body>
                   </Row>
                 </Card>
               </Pressable>
             );
           })}
           {leaving.length ? (
-            <BagCamera
-              busy={busy}
-              onCapture={capture}
-              expectTags={leaving.map((g) => g.tag_code)}
-              hint={t('scan.pointAtBag', { n: leaving[0].position, total: bags.length })}
-            />
+            <BagCamera busy={busy} onCapture={capture} hint={t('scan.photoBag', { n: leaving[0].position, total: bags.length })} />
           ) : null}
         </>
       ) : null}
@@ -208,7 +198,7 @@ export default function Release() {
       {Object.entries(results).map(([bagId, r]) => (
         <Card key={bagId}>
           <Body style={{ fontWeight: '700' }}>
-            ✓ {r.bag.position}. {bags.find((g) => g.id === bagId)?.tag_code}
+            ✓ {t('scan.bagN', { n: r.bag.position })}
           </Body>
           <Small>{t('scan.compare')}</Small>
           <Row>

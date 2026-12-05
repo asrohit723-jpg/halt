@@ -50,9 +50,12 @@ export function returnPageUrl(): string {
   return `${base}/functions/v1/checkout_return`;
 }
 
-/** Only deep links back into Halt (installed app or Expo Go), or a local dev page. Prevents open redirects. */
+/** Halt's hosted web app (GitHub Pages). */
+export const WEB_APP = 'https://asrohit723-jpg.github.io/halt/';
+
+/** Only deep links back into Halt (installed app or Expo Go), the web app, or a local dev page. Prevents open redirects. */
 export function safeAppReturn(base: string): string {
-  if (/^(halt|exp|exps):\/\//.test(base) || /^http:\/\/localhost(:\d+)?\//.test(base)) return base;
+  if (/^(halt|exp|exps):\/\//.test(base) || /^http:\/\/localhost(:\d+)?\//.test(base) || base.startsWith(WEB_APP)) return base;
   throw new HttpError(400, 'bad_return_url');
 }
 

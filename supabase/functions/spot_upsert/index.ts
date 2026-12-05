@@ -162,6 +162,9 @@ Deno.serve(
       await db.from('spot_hours').insert(hours.map((h) => ({ ...h, spot_id: spot.id })));
     }
     // Each booking keeps its closes_at_snapshot, so this change never breaks an active booking.
+    // Search results are cached for up to an hour; a store's change (hours, price, closed today…) must
+    // show to travellers at once, so drop the cache. It is small and rebuilds on the next search.
+    await db.from('plan_cache').delete().gt('expires_at', '1970-01-01');
     const fresh = must(await db.from('spots').select('*, spot_hours(weekday, opens, closes), spot_private(*)').eq('id', spot.id).single()) as any;
     const urls = await signedUrls(db, [fresh.storefront_photo, fresh.spot_private?.storage_photo]);
     return { spot: fresh, urls };

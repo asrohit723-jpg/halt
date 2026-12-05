@@ -8,9 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { resizeToBase64 } from '@/lib/photo';
 import { colors, radius, space } from '@/lib/theme';
-import { Body, Button, Field, ProgressLine, Small } from './ui';
-
-const TAG_RE = /^HT-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+import { Body, Button, ProgressLine, Small } from './ui';
 
 function PermissionGate({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -76,99 +74,58 @@ export function QrScanner({ onScan, paused }: { onScan: (data: string) => void; 
 }
 
 /**
- * Bag camera: when the camera sees a Halt tag's QR it takes the photo automatically (0 taps per bag).
- * Manual photo + typed code is an equal fallback.
+ * Bag camera: a photo of each bag, nothing else. The bag is identified by the booking (the traveller's QR
+ * was scanned first) and its number; the photo at drop-off and at pickup is the record. A big shutter
+ * button under the live camera; without a camera (web) it opens the photo picker.
  */
-export function BagCamera({
-  onCapture,
-  busy,
-  skipTags = [],
-  expectTags,
-  hint,
-}: {
-  onCapture: (tag: string | null, photoB64: string) => Promise<void> | void;
-  busy: boolean;
-  skipTags?: string[];
-  expectTags?: string[];
-  hint: string;
-}) {
+export function BagCamera({ onCapture, busy, hint }: { onCapture: (photoB64: string) => Promise<void> | void; busy: boolean; hint: string }) {
   const { t } = useTranslation();
   const cam = useRef<CameraView>(null);
   const capturing = useRef(false);
-  const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
-  // Clear the last message once another bag has been captured.
-  const [seenSkips, setSeenSkips] = useState(skipTags.length);
-  if (seenSkips !== skipTags.length) {
-    setSeenSkips(skipTags.length);
-    setMsg(null);
-  }
-
-  async function shoot(tag: string | null) {
+  async function shoot() {
     if (capturing.current || busy) return;
     capturing.current = true;
+    setMsg(null);
     try {
-      const pic = await cam.current?.takePictureAsync({ quality: 0.7, skipProcessing: Platform.OS === 'android' });
-      if (pic?.uri) await onCapture(tag, await resizeToBase64(pic.uri));
+      if (Platform.OS === 'web' || !cam.current) {
+        const r = await ImagePicker.launchCameraAsync({ quality: 0.7 }).catch(() => null);
+        let uri = r && !r.canceled ? r.assets[0]?.uri : undefined;
+        if (!uri) {
+          const lib = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+          uri = lib.canceled ? undefined : lib.assets[0]?.uri;
+        }
+        if (uri) await onCapture(await resizeToBase64(uri));
+        return;
+      }
+      const pic = await cam.current.takePictureAsync({ quality: 0.7, skipProcessing: Platform.OS === 'android' });
+      if (pic?.uri) await onCapture(await resizeToBase64(pic.uri));
     } catch (e: any) {
       setMsg(e?.message ?? 'Camera error');
     } finally {
-      setTimeout(() => (capturing.current = false), 1200);
+      setTimeout(() => (capturing.current = false), 800);
     }
-  }
-
-  async function manual() {
-    const code = typed.trim().toUpperCase();
-    const tag = code ? (code.startsWith('HT-') ? code : `HT-${code.replace(/^HT/, '')}`) : null;
-    if (Platform.OS === 'web' || !cam.current) {
-      const r = await ImagePicker.launchCameraAsync({ quality: 0.7 }).catch(() => null);
-      const asset = r && !r.canceled ? r.assets[0] : null;
-      if (!asset) {
-        const lib = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-        if (lib.canceled || !lib.assets[0]) return;
-        return onCapture(tag, await resizeToBase64(lib.assets[0].uri));
-      }
-      return onCapture(tag, await resizeToBase64(asset.uri));
-    }
-    await shoot(tag);
   }
 
   return (
     <View style={{ gap: space.md }}>
-      <Body style={{ fontWeight: '600' }}>{hint}</Body>
-      <Small>{t('scan.autoCapture')}</Small>
+      <Body style={{ fontWeight: '700' }}>{hint}</Body>
+      <Small>{t('scan.photoHint')}</Small>
       {Platform.OS !== 'web' ? (
         <PermissionGate>
           <View style={{ height: 340, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' }}>
-            <CameraView
-              ref={cam}
-              style={{ flex: 1 }}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-              onBarcodeScanned={(r) => {
-                const code = r.data.trim().toUpperCase();
-                if (!TAG_RE.test(code) || skipTags.includes(code)) return;
-                if (expectTags && !expectTags.includes(code)) {
-                  setMsg(code);
-                  return;
-                }
-                shoot(code);
-              }}
-            />
+            <CameraView ref={cam} style={{ flex: 1 }} facing="back" />
             {busy ? (
               <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.md, backgroundColor: 'rgba(0,0,0,0.6)' }}>
-                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('scan.checking')}</Text>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('scan.saving')}</Text>
               </View>
             ) : null}
           </View>
         </PermissionGate>
-      ) : (
-        <Small>{t('scan.webNote')}</Small>
-      )}
+      ) : null}
       {msg ? <Small style={{ color: colors.danger }}>{msg}</Small> : null}
-      <Field label={t('scan.tagCode')} value={typed} onChangeText={setTyped} placeholder="HT-7K2M9Q" autoCapitalize="characters" />
-      <Button title={t('scan.manualPhoto')} variant="secondary" onPress={manual} loading={busy} />
+      <Button title={t('scan.takePhoto')} icon="camera" onPress={shoot} loading={busy} testID="bag-photo" />
     </View>
   );
 }

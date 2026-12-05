@@ -52,7 +52,7 @@ export default function Pickup() {
   return (
     <Screen edges={['bottom']} footer={<Button title={t('booking.newCode')} variant="secondary" onPress={newCode} loading={busy} />}>
       <View style={{ alignItems: 'center', gap: space.lg, paddingTop: space.lg }}>
-        {qr ? <QRCode value={qr.qr} size={230} /> : null}
+        {qr ? <QRCode value={qr.qr} size={260} ecl="L" quietZone={12} backgroundColor="#FFFFFF" color="#000000" /> : null}
         {qr ? <Body style={{ fontSize: 22, fontWeight: '700', letterSpacing: 3 }}>{qr.booking_code}</Body> : null}
         <Small>{t('booking.pickupTitle')}</Small>
         {code ? (

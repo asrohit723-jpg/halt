@@ -1,4 +1,4 @@
-// release_bag: releases one bag after a verified pickup code (or a logged ID check), a tag match and a
+// release_bag: releases one bag after a verified pickup code (or a logged ID check) and a
 // photo of the bag going out (kept next to the drop-off photo). On the last bag the payment is captured.
 import { handler, HttpError, must, z } from '../_shared/http.ts';
 import { addEvent, bagPrice, billingStart, getSpotMarket, settleBooking, transition } from '../_shared/booking.ts';
@@ -7,7 +7,7 @@ import { decodePhoto, signedUrls, uploadPhoto } from '../_shared/photos.ts';
 const shape = {
   booking_id: z.uuid(),
   bag_id: z.uuid(),
-  tag_code: z.string().max(12), // read from the tag's QR (or typed)
+  tag_code: z.string().max(12).optional(), // only from older app versions that used bag tags
   photo: z.string().max(3_000_000),
 };
 
@@ -33,7 +33,7 @@ Deno.serve(
       }
       return { already_released: true, bag_id: bag.id };
     }
-    if (norm(body.tag_code) !== bag.tag_code) {
+    if (body.tag_code && bag.tag_code && norm(body.tag_code) !== bag.tag_code) {
       throw new HttpError(409, 'tag_mismatch', `This tag does not belong to bag ${bag.position}. Expected ${bag.tag_code}.`);
     }
 
@@ -54,7 +54,7 @@ Deno.serve(
         pickup_photo: path,
       })
       .eq('id', bag.id);
-    await db.from('tags').update({ used_by_bag_id: null }).eq('code', bag.tag_code).eq('used_by_bag_id', bag.id); // tag can be reused
+    if (bag.tag_code) await db.from('tags').update({ used_by_bag_id: null }).eq('code', bag.tag_code).eq('used_by_bag_id', bag.id); // tag can be reused
     await addEvent(db, b.id, 'bag_released', user.id, { position: bag.position, tag: bag.tag_code, amount }, bag.id);
 
     const { data: rest } = await db.from('bags').select('id').eq('booking_id', b.id).is('released_at', null);

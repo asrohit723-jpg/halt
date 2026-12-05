@@ -138,7 +138,7 @@ export interface Booking {
   bags: {
     id: string;
     position: number;
-    tag_code: string;
+    tag_code: string | null;
     description: string | null;
     checked_in_at: string;
     released_at: string | null;

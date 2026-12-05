@@ -261,10 +261,7 @@ export default function HostBooking() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[type.body, { fontWeight: '600' }]}>{g.description || t('hostToday.bagN', { n: g.position })}</Text>
-                    <Small>
-                      {g.tag_code}
-                      {g.released_at ? ` · ${time(g.released_at, tz)}` : ''}
-                    </Small>
+                    {g.released_at ? <Small>{time(g.released_at, tz)}</Small> : null}
                   </View>
                   <Chip label={g.released_at ? t('hostToday.bagReleased') : t('hostToday.bagStored')} tone={g.released_at ? 'success' : 'info'} />
                 </Row>

@@ -1,4 +1,5 @@
-// check_bag: links one tagged bag at drop-off: the tag (read from its QR code or typed) and a photo of the bag.
+// check_bag: one bag at drop-off: a photo of it, numbered Bag 1, Bag 2… in the booking. No tags are needed;
+// a tag code is still accepted (and checked) from older app versions.
 // Metering starts at the first linked bag.
 import { handler, HttpError, must, z } from '../_shared/http.ts';
 import { addEvent, transition } from '../_shared/booking.ts';
@@ -28,11 +29,12 @@ Deno.serve(
     const expected = norm(body.tag_code) || norm(body.typed_code) || null;
 
     const tag = expected;
-    if (!tag || !isTagCode(tag)) throw new HttpError(400, 'tag_unreadable', 'Could not read the tag. Type the code printed on it.');
-
-    const { data: tagRow } = await db.from('tags').select('code, used_by_bag_id').eq('code', tag).maybeSingle();
-    if (!tagRow) throw new HttpError(400, 'unknown_tag', 'This is not a Halt tag code.');
-    if (tagRow.used_by_bag_id) throw new HttpError(409, 'tag_in_use', 'This tag is already on another bag. Use a new tag.');
+    if (tag) {
+      if (!isTagCode(tag)) throw new HttpError(400, 'tag_unreadable', 'Could not read the tag. Type the code printed on it.');
+      const { data: tagRow } = await db.from('tags').select('code, used_by_bag_id').eq('code', tag).maybeSingle();
+      if (!tagRow) throw new HttpError(400, 'unknown_tag', 'This is not a Halt tag code.');
+      if (tagRow.used_by_bag_id) throw new HttpError(409, 'tag_in_use', 'This tag is already on another bag. Use a new tag.');
+    }
 
     const path = `bags/${b.id}/${position}-in.${photo.mime === 'image/png' ? 'png' : 'jpg'}`;
     await uploadPhoto(db, path, photo);
@@ -46,10 +48,12 @@ Deno.serve(
       await db.storage.from(BUCKET).remove([path]);
       throw new HttpError(409, 'bag_conflict', 'This bag was just linked. Refresh and try again.');
     }
-    const claim = await db.from('tags').update({ used_by_bag_id: bagId }).eq('code', tag).is('used_by_bag_id', null).select('code');
-    if (!claim.data?.length) {
-      await db.from('bags').delete().eq('id', bagId);
-      throw new HttpError(409, 'tag_in_use', 'This tag is already on another bag. Use a new tag.');
+    if (tag) {
+      const claim = await db.from('tags').update({ used_by_bag_id: bagId }).eq('code', tag).is('used_by_bag_id', null).select('code');
+      if (!claim.data?.length) {
+        await db.from('bags').delete().eq('id', bagId);
+        throw new HttpError(409, 'tag_in_use', 'This tag is already on another bag. Use a new tag.');
+      }
     }
     if (b.status !== 'checked_in') {
       await transition(db, b.id, 'checked_in');

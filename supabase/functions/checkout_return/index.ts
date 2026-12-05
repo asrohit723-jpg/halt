@@ -4,7 +4,8 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function allowed(app: string) {
-  return /^(halt|exp|exps):\/\//.test(app) || /^http:\/\/localhost(:\d+)?\//.test(app);
+  // The installed app, Expo Go, a local dev page, or Halt's web app on GitHub Pages.
+  return /^(halt|exp|exps):\/\//.test(app) || /^http:\/\/localhost(:\d+)?\//.test(app) || app.startsWith('https://asrohit723-jpg.github.io/halt/');
 }
 
 Deno.serve((req) => {

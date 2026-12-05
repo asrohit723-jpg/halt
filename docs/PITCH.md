@@ -1,5 +1,14 @@
 # Halt: pitch notes (read this once before you go on)
 
+## Try it: https://asrohit723-jpg.github.io/halt/
+
+Opens in any browser, phone or laptop, nothing to install. The same app runs on iPhone and Android.
+- **Look around without an account:** Home shows the map and stores. On the sign-in page, **Preview as a traveller** or **Preview as a host** opens the app with sample data.
+- **Real flow:** sign up, book a store, pay with Stripe's test card **4242 4242 4242 4242** (any future date, any CVC). Everything is Stripe test mode: no real money moves.
+- **Host on a laptop:** type the guest's 6-letter booking code instead of scanning the QR.
+
+Say it to judges: *"You can try it right now at asrohit723-jpg.github.io/halt."*
+
 ## The one-liner
 
 > **Halt lets travellers leave their bags at a nearby café, hotel or shop for a few hours, pay only for the hours used, and pick them up with a code only their phone shows. The shop is paid straight to its bank through Stripe.**
@@ -10,7 +19,7 @@
 >
 > Halt turns any café, guesthouse or shop with a bit of spare space into a bag-storage spot. You tell Halt your day in one sentence, it picks a spot on your way, Stripe reserves the money on your card, and at pickup you pay only for the hours you actually used. The shop keeps 80% and Stripe pays it to the shop's bank.
 >
-> And because it's other people's luggage, every handover is recorded: numbered tags, a photo of every bag in and out, and a pickup code only your phone shows."
+> And because it's other people's luggage, every handover is recorded: the host scans your booking QR, photographs every bag in and out, and you collect with a code only your phone shows."
 
 ## The problem
 
@@ -23,8 +32,8 @@
 1. **Plan in one sentence.** *"2 bags, flight from Chennai airport at 9 pm, Kapaleeshwarar temple first, then Marina Beach."* Halt works out when to pick up and suggests spots on the way. English, Hindi, Tamil, German, French. Or search any city and pick a spot on the map.
 2. **Book and pay.** Stripe Checkout **reserves** one day's price on the card (a hold, not a charge). Saved card next time; promo codes like **FIRSTBAG**.
 3. **Store accepts.** The café accepts or declines each request, so it never gets bags it has no room for.
-4. **Drop off.** Host scans the traveller's QR, puts a **numbered tag** on each bag, photographs it.
-5. **Pick up.** Traveller shows a **6-digit pickup code**. Host scans the tag and photographs the bag going out, next to its drop-off photo.
+4. **Drop off.** Host scans the **QR on the traveller's phone**, then takes **a photo of each bag** (Bag 1, Bag 2…). No tags, nothing stuck on the bag.
+5. **Pick up.** Traveller shows a **6-digit pickup code**. Host photographs each bag going out, next to its drop-off photo.
 6. **Pay exactly.** Stripe **charges only the hours used**; the rest of the reservation disappears.
 7. **Host gets paid.** Halt sends the host's 80% to the host's Stripe account; Stripe pays it to their bank.
 
@@ -66,7 +75,7 @@ Stripe is Halt's cash desk. Halt never sees a card number.
 ## Trust and safety (judges will ask "what if a bag goes missing?")
 
 - **Chain of custody:** every step (booked, paid, accepted, checked in, each bag photographed, released, refunded) is an **append-only timeline**. Nobody can edit it afterwards.
-- **Numbered tags + a photo of each bag in and out**, shown side by side to the host at pickup.
+- **A photo of each bag in and out**, shown side by side to the host at pickup. The booking QR on the traveller's phone ties the bags to the booking.
 - **Pickup code** only on the traveller's phone, limited attempts, then lockout.
 - **Lost phone:** the host checks the photo ID: the name must match the booking, and the traveller must point out their bags from the drop-off photos. The host records the ID type and its last 4 characters, so two people with the same name can't be mixed up. The ID itself is never photographed or stored.
 - **Payout hold:** the host's share is sent 24 hours after pickup, never while a problem is reported.
@@ -79,9 +88,9 @@ Stripe is Halt's cash desk. Halt never sees a card number.
 
 ## Demo flow (see docs/DEMO.md for the click-by-click)
 
-1. Traveller: Home → Marina Café → Book → pay with **`4000 0035 6000 0008`** (or type **FIRSTBAG**) → **Complete** → app flips to **Reserved** (webhook).
+1. Traveller: Home → Marina Café → Book → pay with **`4242 4242 4242 4242`** (or type **FIRSTBAG**) → app flips to **Reserved** (webhook).
 2. Host: Today → New request → **Accept** → traveller flips to **Confirmed**.
-3. Scan → photograph bag → Done. Pickup code → Scan → bag out → **"Released. You earned ₹…"**; Stripe shows the **exact amount captured**.
+3. Scan the traveller's phone QR → photograph each bag → Done. Pickup code → Scan → bag out → **"Released. You earned ₹…"**; Stripe shows the **exact amount captured**.
 4. Host: Earnings → **Payouts with Stripe**: balance, payouts to the bank, **Open Stripe dashboard**.
 5. Host booking → **Refund** (show the refund and the transfer reversal in Stripe). Teams if time.
 
@@ -99,10 +108,10 @@ Stripe Connect. The host signs up once on Stripe's page; Halt transfers their 80
 Space they already have earns money: about ₹33 to ₹135 per bag (2 hours to a full day), after tax and Halt's cut, paid straight to the bank. Travellers often buy a coffee too.
 
 **How is this different from Bounce or LuggageHero?**
-Hosts keep 80%, not about half. Halt plans around your day in one sentence, charges only for the hours used, and records custody with tags and photos. Companies get metered monthly billing (Teams).
+Hosts keep 80%, not about half. Halt plans around your day in one sentence, charges only for the hours used, and records custody with the booking QR and photos of every bag. Companies get metered monthly billing (Teams).
 
 **What if the bag is damaged or stolen?**
-Photos in and out, numbered tags and the timeline are the evidence. The host refunds in one tap; Stripe returns the money to the card and takes the host's share back. Insurance per booking is the next step (not built).
+Photos of every bag in and out and the timeline are the evidence. The host refunds in one tap; Stripe returns the money to the card and takes the host's share back. Insurance per booking is the next step (not built).
 
 **What if a traveller is late?**
 They keep their booking and pay from the time they booked. Only if they never come by their pick-up time is it a no-show: the first 2 hours per bag, the rest released.
@@ -125,9 +134,9 @@ Making the money correct everywhere: holds, exact capture, partial pickups, prom
 ## Honest limitations (say them before judges find them)
 
 - Everything runs in Stripe test mode; demo stores and guests are simulated.
-- Host payouts need the platform's Stripe Connect switched on (done in the dashboard once).
+- Host payouts run on a US Stripe test account (Stripe Connect for India-based platforms doesn't allow payout accounts yet); travellers are still charged in ₹.
 - No insurance yet.
-- iPhone build is a personal install; App Store / TestFlight needs the paid Apple program.
+- The phone apps are test installs (App Store / Play Store listing not done); the web app at asrohit723-jpg.github.io/halt is open to anyone.
 
 ## Closing line
 

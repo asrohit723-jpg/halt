@@ -13,7 +13,7 @@ import TimePicker from '@/components/TimePicker';
 import { Avatar, Banner, Button, EmptyState, ErrorState, Feature, IconButton, ProgressLine, Rating, Row, Screen, Section, SkeletonList, SpotPhoto, Stepper } from '@/components/ui';
 import { dateTime, money, time } from '@/lib/format';
 import { openDirections } from '@/lib/maps';
-import { toNearby, useSpotRows } from '@/lib/nearby';
+import { useBrowseSpot } from '@/lib/nearby';
 import { usePlanner } from '@/lib/planner';
 import { useMarkets } from '@/lib/queries';
 import { useApp } from '@/lib/store';
@@ -26,26 +26,27 @@ const quarter = (t: number) => Math.ceil(t / (15 * 60_000)) * 15 * 60_000;
 export default function BrowseSpot({ id, reviews, reviewsLoading }: { id: string; reviews: any[]; reviewsLoading: boolean }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const rows = useSpotRows();
   const markets = useMarkets();
   const planner = usePlanner();
   const setDraft = useApp((s) => s.setDraft);
   const now = useNow();
-  const row = (rows.data ?? []).find((r) => r.id === id);
-  const s = row ? toNearby(row, now, null) : null;
+  const { spot: s, isLoading } = useBrowseSpot(id);
+  // Start from Home's filters when the traveller set them.
+  const homeBags = useApp((x) => x.nearbyBags);
+  const homeUntil = useApp((x) => x.nearbyUntil);
   // Drop-off is now, or when the spot opens; pick-up defaults to four hours later.
   const dropAt = s && !s.open && s.opensAt ? s.opensAt : now;
-  const [bags, setBags] = useState(1);
-  const [pickup, setPickup] = useState<number | null>(null);
+  const [bags, setBags] = useState(homeBags ?? 1);
+  const [pickup, setPickup] = useState<number | null>(homeUntil && homeUntil > now ? homeUntil : null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [notThen, setNotThen] = useState(false);
   const pick = pickup ?? quarter(dropAt + 4 * H);
 
-  if (rows.isLoading || !s) {
+  if (isLoading || !s) {
     return (
       <Screen>
         <IconButton icon="chevron-back" label={t('common.back')} onPress={() => router.back()} />
-        {rows.isLoading ? <SkeletonList count={3} /> : <EmptyState icon="storefront-outline" text={t('explore.unavailable')} />}
+        {isLoading ? <SkeletonList count={3} /> : <EmptyState icon="storefront-outline" text={t('explore.unavailable')} />}
       </Screen>
     );
   }

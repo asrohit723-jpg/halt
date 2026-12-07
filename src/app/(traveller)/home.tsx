@@ -1,6 +1,8 @@
-// Explore (Home), Airbnb style: a search pill (with a separate Ask-AI button), category chips, a map
-// preview that opens the full map, and photo cards for the spots near you. Guests can use all of it;
-// signing in is only needed to book.
+// Explore (Home), Airbnb style: a search pill (with a separate Ask-AI button), two optional filters
+// (bags, pick-up time), category chips, a map preview that opens the full map, and photo cards for the
+// spots near you. Location off: a row of city chips (the last pick is remembered; never guessed).
+// Location on but nothing within 40 km: the nearest Halt city. Guests can use all of it; signing in is
+// only needed to book.
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/lib/text';
@@ -18,7 +20,8 @@ import HaltLogo from '@/components/HaltLogo';
 import { CoinIcon, EmptyState, ErrorState, Screen, SkeletonList } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { CATS, type Cat } from '@/lib/categories';
-import { cityOfTz } from '@/lib/format';
+import { time } from '@/lib/format';
+import TimePicker from '@/components/TimePicker';
 import { useNearbySpots } from '@/lib/nearby';
 import { useMyBookings, useWallet } from '@/lib/queries';
 import { colors, radius, shadow, space, type } from '@/lib/theme';
@@ -37,6 +40,7 @@ export default function Home() {
   const priceOf = usePriceLabel();
   const now = useNow();
   const [cat, setCat] = useState<Cat>('all');
+  const [untilOpen, setUntilOpen] = useState(false);
 
   // The booking that matters most right now: bags in storage first, then the next drop-off.
   const STORED = ['checked_in', 'partially_released', 'overstay', 'payment_failed'];
@@ -50,7 +54,11 @@ export default function Home() {
   ];
   const openSpot = (id: string) => router.push({ pathname: '/spot/[id]', params: { id, browse: '1' } });
   const openMap = () => router.push({ pathname: '/explore-map', params: { cat } });
-  const title = nearby.origin || !list[0] ? t('explore.nearTitle') : t('explore.cityTitle', { city: cityOfTz(list[0].timezone) });
+  const title = nearby.city ? t('explore.cityTitle', { city: nearby.city }) : t('explore.nearTitle');
+  // City chips: always when location is off; when it's on, only while browsing a picked city (with "Near me").
+  const showCities = nearby.cities.length > 0 && (!nearby.located || !!nearby.city);
+  const until = nearby.until && nearby.until > now ? nearby.until : null;
+  const defaultUntil = new Date(Math.ceil((now + 3 * 3_600_000) / 900_000) * 900_000);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -109,6 +117,43 @@ export default function Home() {
           </Pressable>
         </View>
 
+        {/* Optional filters: with neither set, cards show open/closed only. */}
+        <View style={styles.filters}>
+          {nearby.bags ? (
+            <View style={[styles.filter, styles.filterOn]}>
+              <Pressable
+                onPress={() => nearby.setFilters({ bags: nearby.bags! > 1 ? nearby.bags! - 1 : null })}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('explore.fewerBags')}>
+                <Ionicons name="remove" size={18} color="#fff" />
+              </Pressable>
+              <Text style={styles.filterTextOn}>{t('explore.filterBags', { count: nearby.bags })}</Text>
+              <Pressable
+                onPress={() => nearby.setFilters({ bags: Math.min(20, nearby.bags! + 1) })}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('explore.moreBags')}>
+                <Ionicons name="add" size={18} color="#fff" />
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => nearby.setFilters({ bags: 1 })} style={styles.filter} accessibilityRole="button" testID="filter-bags">
+              <Ionicons name="bag-handle-outline" size={16} color={colors.text} />
+              <Text style={styles.filterText}>{t('explore.filterBagsAny')}</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={() => setUntilOpen(true)} style={[styles.filter, until ? styles.filterOn : null]} accessibilityRole="button" testID="filter-until">
+            <Ionicons name="time-outline" size={16} color={until ? '#fff' : colors.text} />
+            <Text style={until ? styles.filterTextOn : styles.filterText}>{until ? t('explore.filterUntil', { time: time(until) }) : t('explore.filterUntilAny')}</Text>
+          </Pressable>
+          {nearby.bags || until ? (
+            <Pressable onPress={() => nearby.setFilters({ bags: null, until: null })} hitSlop={8} accessibilityRole="button" style={{ paddingHorizontal: space.xs }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.muted, textDecorationLine: 'underline' }}>{t('explore.clearFilters')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
         {active ? (
           <View style={{ marginTop: space.xl }}>
             <Text style={styles.kicker}>{t('home.activeBooking')}</Text>
@@ -132,6 +177,45 @@ export default function Home() {
             );
           })}
         </ScrollView>
+
+        {/* Location off: which city? Remembered once picked; never guessed. */}
+        {showCities ? (
+          <View style={{ marginTop: space.lg }}>
+            {nearby.needsCity ? (
+              <>
+                <Text style={type.h2}>{t('explore.pickCityTitle')}</Text>
+                <Text style={[type.small, { marginTop: 2, marginBottom: space.sm }]}>{t('explore.pickCityText')}</Text>
+              </>
+            ) : null}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginHorizontal: -space.xl }}
+              contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}>
+              {nearby.located ? (
+                <Pressable onPress={() => nearby.chooseCity(null)} accessibilityRole="button" style={styles.chip}>
+                  <Ionicons name="navigate" size={16} color={colors.text} />
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>{t('explore.nearMe')}</Text>
+                </Pressable>
+              ) : null}
+              {nearby.cities.map((c) => {
+                const on = c.city === nearby.city;
+                return (
+                  <Pressable
+                    key={c.city}
+                    onPress={() => nearby.chooseCity(c.city)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={[styles.chip, on && styles.chipOn]}
+                    testID={`city-${c.city}`}>
+                    <Ionicons name="location-outline" size={16} color={on ? '#fff' : colors.text} />
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: on ? '#fff' : colors.text }}>{c.city}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {nearby.isLoading ? (
           <View style={{ marginTop: space.lg }}>
@@ -163,6 +247,21 @@ export default function Home() {
               list.map((s) => <ExploreCard key={s.id} s={s} price={priceOf(s.market, s.price)} onPress={() => openSpot(s.id)} />)
             ) : nearby.spots.length ? (
               <EmptyState icon="search-outline" text={t('explore.none')} />
+            ) : nearby.needsCity ? null : nearby.nearestCity ? (
+              // Location on, but no store within 40 km: say how far the nearest Halt city is, and offer it.
+              <View style={styles.empty}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="navigate" size={32} color={colors.accent} />
+                </View>
+                <Text style={[type.h2, { textAlign: 'center' }]}>{t('explore.noneNearTitle')}</Text>
+                <Text style={[type.body, { textAlign: 'center', color: colors.muted }]}>
+                  {t('explore.nearestCity', { city: nearby.nearestCity.city, km: nearby.nearestCity.km })}
+                </Text>
+                <Pressable onPress={() => nearby.chooseCity(nearby.nearestCity!.city)} accessibilityRole="button" style={styles.emptyBtn} testID="browse-nearest-city">
+                  <Ionicons name="location-outline" size={18} color={colors.text} />
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.text }}>{t('explore.browseCity', { city: nearby.nearestCity.city })}</Text>
+                </Pressable>
+              </View>
             ) : (
               // No Halt spots in this city yet: say so plainly and invite local businesses to list.
               <View style={styles.empty}>
@@ -184,6 +283,17 @@ export default function Home() {
           </>
         )}
       </Screen>
+
+      <TimePicker
+        visible={untilOpen}
+        value={until ? new Date(until) : defaultUntil}
+        min={new Date(now + 30 * 60_000)}
+        onPick={(d) => {
+          setUntilOpen(false);
+          nearby.setFilters({ until: d.getTime() });
+        }}
+        onClose={() => setUntilOpen(false)}
+      />
 
       {/* Floating Map button, Airbnb style */}
       {list.length ? (
@@ -230,6 +340,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  filters: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  filter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    minHeight: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  filterOn: { backgroundColor: colors.ink, borderColor: colors.ink, gap: 10 },
+  filterText: { fontSize: 13, fontWeight: '600', color: colors.text },
+  filterTextOn: { fontSize: 13, fontWeight: '700', color: '#fff' },
   expand: { position: 'absolute', right: 12, bottom: 28, width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
   listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: space.sm, marginBottom: space.lg },
   empty: { alignItems: 'center', gap: space.md, marginTop: space.xxl, paddingHorizontal: space.lg },

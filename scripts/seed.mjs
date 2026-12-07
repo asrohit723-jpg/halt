@@ -190,6 +190,7 @@ for (const s of SPOTS) {
     lat_approx: approx(s.lat, i), lng_approx: approx(s.lng, i + 3), landmark: s.landmark, timezone: s.tz,
     capacity: s.capacity, status: 'approved', offer_text: s.offer ?? null, is_24h: !!s.is24h,
     storefront_photo: null, held_outside_halt: 0,
+    city: s.market === 'GB' ? 'London' : 'Chennai', // the demo stores are all in these two cities
   };
   const found = existing.find((e) => e.name === s.name && e.owner_id === s.owner);
   let id;

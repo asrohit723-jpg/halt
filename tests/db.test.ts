@@ -3,6 +3,7 @@
 // hours with midnight spill, slot counting and the atomic reservation.
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { postgis } from '@electric-sql/pglite-postgis';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -27,7 +28,7 @@ async function as(user: string | null, sql: string, params: unknown[] = []) {
 }
 
 beforeAll(async () => {
-  db = new PGlite({ extensions: { pgcrypto } });
+  db = new PGlite({ extensions: { pgcrypto, postgis } });
   await db.exec(`
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
     create schema auth;
@@ -308,5 +309,44 @@ describe('row level security', () => {
   it('anonymous users only see markets', async () => {
     expect((await as(null, 'select * from markets')).rows.length).toBeGreaterThan(1); // the test market plus the worldwide markets from the migrations
     await expect(as(null, 'select * from spots')).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('nearby search (PostGIS)', () => {
+  async function asService(sql: string, params: unknown[] = []) {
+    await db.exec('reset role; set role service_role');
+    try {
+      return await db.query<any>(sql, params);
+    } finally {
+      await db.exec('reset role');
+    }
+  }
+  it('spots_near returns approved stores in range, nearest first, with metres', async () => {
+    await db.query(`update spots set city = 'Chennai' where id in ($1, $2)`, [spot, spot2]);
+    const r = await asService('select * from spots_near(13.06, 80.28, 10, 10)');
+    const ids = r.rows.map((x: any) => x.spot_id);
+    expect(ids).toContain(spot2);
+    expect(r.rows[0].spot_id).toBe(spot2); // Sea View sits on the point
+    expect(r.rows[0].meters).toBeLessThan(1);
+    for (let i = 1; i < r.rows.length; i++) expect(r.rows[i].meters).toBeGreaterThanOrEqual(r.rows[i - 1].meters);
+    expect((await asService('select * from spots_near(51.5, -0.12, 10, 10)')).rows).toHaveLength(0); // London: nothing within 10 km
+  });
+  it('spots_near skips stores that are not approved', async () => {
+    await db.query(`update spots set status = 'pending' where id = $1`, [spot2]);
+    const r = await asService('select * from spots_near(13.06, 80.28, 10, 10)');
+    expect(r.rows.map((x: any) => x.spot_id)).not.toContain(spot2);
+    await db.query(`update spots set status = 'approved' where id = $1`, [spot2]);
+  });
+  it('spot_cities groups approved stores by city with a centre', async () => {
+    const r = await asService('select * from spot_cities()');
+    const chennai = r.rows.find((x: any) => x.city === 'Chennai');
+    expect(chennai.market_code).toBe('IN');
+    expect(chennai.spots).toBeGreaterThanOrEqual(1);
+    expect(chennai.lat).toBeGreaterThan(12.9);
+    expect(chennai.lng).toBeGreaterThan(80);
+  });
+  it('only the service role can run them', async () => {
+    await expect(as(null, 'select * from spots_near(13.06, 80.28, 10, 10)')).rejects.toThrow(/permission denied/);
+    await expect(as(null, 'select * from spot_cities()')).rejects.toThrow(/permission denied/);
   });
 });

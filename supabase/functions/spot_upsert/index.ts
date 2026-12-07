@@ -3,7 +3,7 @@
 // handover time, or (for bookings not yet checked in) moving them to another spot via AI re-planning.
 import { handler, HttpError, must, rateLimit, z, cleanUserText } from '../_shared/http.ts';
 import { addEvent, getMarket, transition } from '../_shared/booking.ts';
-import { marketFor } from '../_shared/maps.ts';
+import { marketFor, reverseCity } from '../_shared/maps.ts';
 import { decodePhoto, signedUrls, uploadPhoto } from '../_shared/photos.ts';
 import { computeReplan } from '../_shared/replan.ts';
 import { approximate } from '../_shared/logic/geo.ts';
@@ -58,12 +58,13 @@ Deno.serve(
       await rateLimit(db, `spot_create:${user.id}`, 5, 86_400);
       const mk = marketFor({ lat: body.lat!, lng: body.lng! });
       const approx = approximate({ lat: body.lat!, lng: body.lng! }, Math.floor(Math.random() * 7));
+      const city = await reverseCity({ lat: body.lat!, lng: body.lng! });
       const spot = must(
         await db
           .from('spots')
           .insert({
             owner_id: user.id, market_code: mk.code, name: cleanUserText(body.name, 60), type: body.type, lat_approx: approx.lat, lng_approx: approx.lng,
-            landmark: cleanUserText(body.landmark, 80) || null, timezone: mk.tz, capacity: body.capacity, status: 'pending',
+            landmark: cleanUserText(body.landmark, 80) || null, timezone: mk.tz, capacity: body.capacity, status: 'pending', city,
             offer_text: cleanUserText(body.offer_text, 80) || null, is_24h: !!body.is_24h,
             price_first_block: (await checkedPrice(db, mk.code, body.price_first_block)) ?? null,
           })
@@ -144,6 +145,8 @@ Deno.serve(
       const a = approximate({ lat: body.lat, lng: body.lng }, 3);
       patch.lat_approx = a.lat;
       patch.lng_approx = a.lng;
+      const city = await reverseCity({ lat: body.lat, lng: body.lng });
+      if (city) patch.city = city;
     }
     if (body.storefront_photo) patch.storefront_photo = await uploadPhoto(db, `spots/${spot.id}/storefront.jpg`, decodePhoto(body.storefront_photo));
     if (Object.keys(patch).length) must(await db.from('spots').update(patch).eq('id', spot.id).select('id'));

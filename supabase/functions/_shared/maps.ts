@@ -74,6 +74,39 @@ export async function geocode(text: string, bias?: LatLng): Promise<Place | null
 }
 
 /**
+ * The city a point is in, for grouping stores ("Spots in Chennai"). Google's reverse geocoding when
+ * GOOGLE_MAPS_KEY_SERVER is set, otherwise Photon's reverse endpoint (OpenStreetMap). Null when
+ * neither answers; the store still works, it just isn't offered in the city list until it has one.
+ */
+export async function reverseCity(p: LatLng): Promise<string | null> {
+  const gkey = Deno.env.get('GOOGLE_MAPS_KEY_SERVER');
+  try {
+    if (gkey) {
+      const u = new URL('https://maps.googleapis.com/maps/api/geocode/json');
+      u.searchParams.set('latlng', `${p.lat},${p.lng}`);
+      u.searchParams.set('result_type', 'locality|administrative_area_level_2');
+      u.searchParams.set('key', gkey);
+      const j = await (await fetch(u, { signal: AbortSignal.timeout(3000) })).json();
+      for (const r of j.results ?? []) {
+        const c = (r.address_components ?? []).find((a: any) => a.types?.includes('locality') || a.types?.includes('administrative_area_level_2'));
+        if (c?.long_name) return String(c.long_name).slice(0, 80);
+      }
+    }
+    const u = new URL('https://photon.komoot.io/reverse');
+    u.searchParams.set('lat', String(p.lat));
+    u.searchParams.set('lon', String(p.lng));
+    u.searchParams.set('limit', '1');
+    const r = await fetch(u, { headers: { 'User-Agent': 'Halt/1.0 (bag storage app)' }, signal: AbortSignal.timeout(3000) });
+    const props = (await r.json()).features?.[0]?.properties ?? {};
+    const city = props.city ?? props.town ?? props.county ?? props.district ?? null;
+    return city ? String(city).slice(0, 80) : null;
+  } catch (e) {
+    console.warn('reverse geocode failed', (e as Error).message);
+    return null;
+  }
+}
+
+/**
  * Countries with their own row in `markets` (local currency and prices). Any other country uses XX,
  * priced in US dollars. Keep in step with the markets migrations.
  */

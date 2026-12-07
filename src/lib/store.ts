@@ -24,6 +24,15 @@ interface AppState {
   setHostSpotId: (id: string | null) => void;
   draft: PlanDraft;
   setDraft: (d: Partial<PlanDraft>) => void;
+  /** The city the traveller last picked on Home (remembered for when location is off); null = never picked. */
+  browseCity: string | null;
+  /** True while the traveller browses a picked city even though we know where they are. */
+  cityMode: boolean;
+  chooseCity: (city: string | null) => void;
+  /** Home's optional filters: bags and a pick-up time (ms). Not remembered between launches. */
+  nearbyBags: number | null;
+  nearbyUntil: number | null;
+  setNearbyFilters: (f: { bags?: number | null; until?: number | null }) => void;
 }
 
 export const useApp = create<AppState>()(
@@ -39,11 +48,18 @@ export const useApp = create<AppState>()(
       setHostSpotId: (hostSpotId) => set({ hostSpotId }),
       draft: { sentence: '', plan: null, mode: null },
       setDraft: (d) => set((s) => ({ draft: { ...s.draft, ...d } })),
+      browseCity: null,
+      cityMode: false,
+      // Picking a city remembers it; null goes back to "near me" (the remembered city stays for next time).
+      chooseCity: (city) => set((s) => (city ? { browseCity: city, cityMode: true } : { browseCity: s.browseCity, cityMode: false })),
+      nearbyBags: null,
+      nearbyUntil: null,
+      setNearbyFilters: (f) => set((s) => ({ nearbyBags: f.bags !== undefined ? f.bags : s.nearbyBags, nearbyUntil: f.until !== undefined ? f.until : s.nearbyUntil })),
     }),
     {
       name: 'halt-app',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ mode: s.mode, language: s.language, displayCurrency: s.displayCurrency, hostSpotId: s.hostSpotId }),
+      partialize: (s) => ({ mode: s.mode, language: s.language, displayCurrency: s.displayCurrency, hostSpotId: s.hostSpotId, browseCity: s.browseCity }),
     },
   ),
 );

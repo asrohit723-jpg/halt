@@ -3,7 +3,7 @@
 ## Try it: https://asrohit723-jpg.github.io/halt/
 
 Opens in any browser, phone or laptop, nothing to install. The same app runs on iPhone and Android.
-- **Look around without an account:** Home shows the map and stores. On the sign-in page, **Preview as a traveller** or **Preview as a host** opens the app with sample data.
+- **Look around without an account:** Home shows the map and the stores near you (with location off, tap Chennai or London). On the sign-in page, **Preview as a traveller** or **Preview as a host** opens the app with sample data.
 - **Real flow:** sign up, book a store, pay with Stripe's test card **4242 4242 4242 4242** (any future date, any CVC). Everything is Stripe test mode: no real money moves.
 - **Host on a laptop:** type the guest's 6-letter booking code instead of scanning the QR.
 

@@ -70,7 +70,7 @@ export async function spotsForFilter(
   let q = db
     .from('spots')
     .select(
-      'id, owner_id, market_code, name, type, lat_approx, lng_approx, landmark, timezone, capacity, status, closed_today_date, full_today_date, held_outside_halt, held_outside_date, offer_text, storefront_photo, rating_avg, rating_count, ai_summary, ai_summary_translations, is_featured, is_24h, price_first_block, is_demo, spot_hours(weekday, opens, closes)',
+      'id, owner_id, market_code, name, type, lat_approx, lng_approx, landmark, timezone, capacity, status, closed_today_date, full_today_date, held_outside_halt, held_outside_date, offer_text, storefront_photo, rating_avg, rating_count, ai_summary, ai_summary_translations, is_featured, is_24h, price_first_block, is_demo, city, spot_hours(weekday, opens, closes)',
     )
     .eq('status', 'approved');
   if (query.ids) q = q.in('id', query.ids);

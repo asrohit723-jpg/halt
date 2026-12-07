@@ -7,6 +7,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next';
 
 import Glass, { hasLiquidGlass } from './Glass';
+import WebFooter from './web/WebFooter';
+import { SITE_MAX, useWide } from '@/lib/layout';
 import { stockPhoto } from '@/lib/stockPhotos';
 import { colors, MIN_TAP, radius, shadow, shadowSm, space, STATUS_TONE, Tone, toneColors, TYPE_TINT, type } from '@/lib/theme';
 
@@ -113,6 +115,7 @@ export function Screen({
   header,
   bleed,
   aboveTabs,
+  width,
 }: {
   children: ReactNode;
   footer?: ReactNode;
@@ -127,12 +130,38 @@ export function Screen({
   bleed?: number;
   /** The screen is a tab: on iPhone the footer sits just above the floating glass tab bar. */
   aboveTabs?: boolean;
+  /** Website on a computer: 'wide' pages (Home, lists) use the full site width; others stay readable. */
+  width?: 'narrow' | 'wide';
 }) {
   const insets = useSafeAreaInsets();
   const { ref, lift } = useKeyboardLift(!!footer || Platform.OS === 'android');
   const [scrollY] = useState(() => new Animated.Value(0)); // state, not a ref: it is read while rendering
   const scroller = useRef<any>(null);
   useAndroidFieldAboveKeyboard(scroller);
+  const wide = useWide();
+
+  // Website on a computer: the page scrolls as a whole and ends with the site footer. A screen's action bar
+  // (book, pay, check in…) becomes a card in a right-hand column that stays in view, like Airbnb.
+  if (wide && scroll) {
+    const max = footer ? 1120 : width === 'wide' ? SITE_MAX : 800;
+    return (
+      <View style={styles.screen}>
+        {header ? <View style={{ width: '100%', maxWidth: max, alignSelf: 'center', paddingHorizontal: space.xl }}>{header}</View> : null}
+        <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} {...keyboardScrollProps}>
+          <View style={[styles.wideRow, { maxWidth: max }, footer ? { flexDirection: 'row', gap: 48, alignItems: 'flex-start' } : null]}>
+            <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
+            {footer ? (
+              <View style={styles.aside}>
+                <View style={[styles.card, shadow, { borderColor: 'transparent', padding: space.xl, gap: space.md }]}>{footer}</View>
+              </View>
+            ) : null}
+          </View>
+          <View style={{ flex: 1 }} />
+          <WebFooter />
+        </ScrollView>
+      </View>
+    );
+  }
   const body = scroll ? (
     <Animated.ScrollView
       ref={scroller}
@@ -781,6 +810,9 @@ export function KV({ k, v, strong }: { k: string; v: string; strong?: boolean })
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   inner: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  wideRow: { width: '100%', alignSelf: 'center', paddingHorizontal: space.xl, paddingTop: space.xl },
+  // Web only: CSS sticky keeps the action card in view while the page scrolls.
+  aside: { width: 380, alignSelf: 'flex-start', position: 'sticky' as 'relative', top: space.xl },
   padded: { paddingHorizontal: space.xl, paddingTop: space.lg },
   footer: {
     paddingHorizontal: space.xl,

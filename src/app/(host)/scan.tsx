@@ -120,7 +120,11 @@ export default function Scan() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: space.xxxl * 2 }}
+        contentContainerStyle={[
+          { paddingBottom: space.xxxl * 2 },
+          // Website: a centred column instead of edge-to-edge (there's no camera view on the web).
+          Platform.OS === "web" && { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: space.xl },
+        ]}
       >
         <View style={{ paddingHorizontal: space.xl }}>
           <PreviewBanner />

@@ -23,11 +23,12 @@ _Last updated: Fri 4 Dec 2026, afternoon IST._
 - **Over-the-air updates, self-hosted (no Expo account; the owner refused one):**
   - `expo-updates` talks to our `app_update` Edge Function (Expo Updates protocol v1), with files in the public `app-updates` bucket.
   - The app (`src/lib/updates.tsx`) checks on open and on foreground, shows a "new version ready · Restart" bar, and has **Profile → App version → Check for updates**.
-  - Publish with `npm run update:android -- "message"` (or `update:ios`).
+  - Publish with `npm run release -- "message"`: typecheck and tests, then the Android and iPhone updates and the website, in one go (`update:android`, `update:ios` and `web:publish` still work on their own).
   - Tested on an Android 15 emulator: the update applied without a reinstall.
 - **Android APK:** `npm run android:apk` builds it locally (Java 17 + Android SDK in Homebrew paths) and uploads `apk/halt-latest.apk` plus a QR code. Guide: `docs/INSTALL-ANDROID.md`.
 - **iPhone:** free Apple ID install with `npm run ios:device` (`docs/INSTALL-IOS.md`). **Don't install to the owner's iPhone unless they ask.**
 - **Explore and guests:** Home is Airbnb style: search sheet (Where, When, Bags, or Ask Halt AI), category chips, map preview, full-screen map (`/explore-map`: locate me, zoom, card carousel) and photo cards. Spots without a host photo show a stand-in photo of their type (`src/lib/stockPhotos.ts`, free Unsplash images). Guests can browse and search without an account; Bookings, Profile and checkout ask them to sign in (`GuestPrompt`, sign-in returns to `next`). This needs migration `…11_guest_browse.sql` and the `plan` function (now accepts guests, rate-limited per IP) deployed.
+- **Website (7 Dec):** the same app is the website at https://asrohit723-jpg.github.io/halt/ (GitHub Pages, `gh-pages` branch, built by `npm run web:publish`). In a browser window at least 960 px wide (`useWide()` in `src/lib/layout.ts`) it gets a top navigation bar (`components/web/WebNav.tsx`) instead of the tab bar, a site footer (`WebFooter`), wider pages, a two-column layout wherever a screen has an action bar (`Screen` puts the footer in a sticky card on the right: store, checkout, booking…), a desktop Home (`components/web/HomeWide.tsx`: welcome section for guests, card grid, map beside the list) and a split sign-in page. Phones and phone-sized windows are unchanged. The full-screen map uses Leaflet on the web (`ExploreMapView.web.tsx`). Every change ships to all three with `npm run release -- "message"`.
 - **Nearby stores on Home (7 Dec):** the `nearby` Edge Function replaces the app's old `.limit(300)` query. PostGIS (`spots.geog`, GiST index, `spots_near()` nearest-first, service role only; migration `…019_spots_near.sql`) finds approved stores within 10 km, widening to 25 and 40 km when fewer than 5 come back. Each store gets `fits` and a reason (`closes_before_pickup`, `full`, `closed`) from the same `hardFilter` as the planner when the traveller sets Home's **Bags** or **Until** filter, plus an "about N min walk/drive" estimate (roads × 1.4, never a straight-line km). Sorted open → fits → distance → featured → rating, at most 30, guest-safe fields only, rate-limited (20/min per IP, 30/min per user). `spots.city` is filled by reverse geocoding in `spot_upsert` (Google with `GOOGLE_MAPS_KEY_SERVER`, else Photon); the migration backfills Chennai and London. Location off: Home asks for a city (chips; the pick is remembered) and never guesses; location on with nothing within 40 km: "Nearest Halt city: Chennai, 330 km". Rules in `_shared/logic/nearby.ts`, tests in `tests/nearby.test.ts`. **Deploy order:** `db push` (019) → `functions deploy nearby spot_upsert` → then publish the app update (older apps keep working; the new app needs `nearby`).
 
 ## Stripe build (5 Dec, after the demo)
@@ -72,7 +73,8 @@ The other 14 spots belong to seeded demo host accounts (`*@demo.halt.app`), whic
 ```bash
 npm run ios:device             # build + install a Release copy on the plugged-in iPhone (free Apple ID, 7 days) — only when the owner asks
 npm run android:apk            # build the Android APK locally and upload the download link + QR
-npm run update:android -- "msg" # publish an over-the-air update (also update:ios)
+npm run release -- "msg"        # publish every change: iPhone + Android (over the air) + website
+npm run update:android -- "msg" # only one platform (also update:ios, web:publish)
 npm run ios                    # dev build on the simulator
 npm run lint && npm run typecheck && npm test   # run all three before calling a task done
 npm run check:functions        # type-check the Edge Functions
@@ -90,7 +92,7 @@ Hosted changes (`db push`, `functions deploy`, `secrets set`) are run by the pro
 
 - **New migrations** (`supabase/migrations/`): `npx -y supabase@3.5.0 db push --remote`. The latest are `20261205000012_spot_prices_demo.sql` (hosts set their own price; the made-up demo spots show only to guests and the demo account) and `20261205000013_messages.sql` (booking chat between traveller and host).
 - **Changed Edge Functions:** `npx -y supabase@3.5.0 functions deploy --use-api`. The latest change: per-spot prices (`_shared/logic/pricing.ts` `spotPricing`, used by `plan`, `start_checkout`, `release_bag` and settlement), `spot_upsert` (price, up to 5 new stores a day), `checkin_scan` (returns the booking's store).
-- **App code only:** `npm run update:android -- "message"` (over the air). Native changes need a new APK (`npm run android:apk`).
+- **App code only:** `npm run release -- "message"` (iPhone, Android and the website). Native changes need a new APK (`npm run android:apk`).
 - The project owner runs the first two in their own terminal.
 
 ## Open items

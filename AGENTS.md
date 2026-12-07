@@ -20,6 +20,7 @@ npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
 npx expo-doctor             # diagnose dependency and config issues
+npm run release -- "msg"     # ship a change to iPhone + Android (over the air) + the website, together
 npx expo install --fix      # fix incompatible package versions
 ```
 

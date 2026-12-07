@@ -31,7 +31,7 @@ export default function ExploreMap() {
   const map = useRef<ExploreMapHandle>(null);
   const list = useRef<FlatList<NearbySpot>>(null);
   const spots = nearby.spots.filter((s) => cat === 'all' || s.type === cat);
-  const cardW = width - space.xl * 2;
+  const cardW = Math.min(width - space.xl * 2, 440); // website: cards stay card-sized on a wide screen
   const step = cardW + space.md;
 
   function pick(id: string, from: 'pin' | 'card') {
@@ -143,12 +143,13 @@ function ControlBtn({ icon, label, onPress, tint }: { icon: keyof typeof Ionicon
 }
 
 const styles = StyleSheet.create({
-  top: { position: 'absolute', left: 0, right: 0, top: 0 },
+  // zIndex: on the web, Leaflet's map layers (z-index 400–1000) would otherwise cover these.
+  top: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 1100 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 50, paddingHorizontal: space.lg, borderRadius: radius.pill },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 38, borderRadius: radius.pill },
-  controls: { position: 'absolute', right: space.lg },
+  controls: { position: 'absolute', right: space.lg, zIndex: 1100 },
   controlGroup: { borderRadius: 24, overflow: 'hidden' },
   control: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(0,0,0,0.15)', marginHorizontal: 10 },
-  carousel: { position: 'absolute', left: 0, right: 0, flexGrow: 0 },
+  carousel: { position: 'absolute', left: 0, right: 0, flexGrow: 0, zIndex: 1100 },
 });

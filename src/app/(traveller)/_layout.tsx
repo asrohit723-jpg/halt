@@ -4,10 +4,12 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useTranslation } from 'react-i18next';
 
 import { tabIcon, tabScreenOptions } from '@/components/tabOptions';
+import { useWide } from '@/lib/layout';
 import { colors } from '@/lib/theme';
 
 export default function TravellerTabs() {
   const { t } = useTranslation();
+  const wide = useWide(); // website on a computer: the top navigation bar replaces the tab bar
   // iPhone: the system tab bar, which iOS 26 draws as floating Liquid Glass and shrinks on scroll.
   if (Platform.OS === 'ios') {
     return (
@@ -28,7 +30,7 @@ export default function TravellerTabs() {
     );
   }
   return (
-    <Tabs screenOptions={tabScreenOptions}>
+    <Tabs screenOptions={tabScreenOptions} tabBar={wide ? () => null : undefined}>
       <Tabs.Screen name="home" options={{ title: t('tabs.home'), tabBarIcon: tabIcon('search-outline', 'search') }} />
       <Tabs.Screen name="bookings" options={{ title: t('tabs.bookings'), tabBarIcon: tabIcon('briefcase-outline', 'briefcase') }} />
       <Tabs.Screen name="profile" options={{ title: t('tabs.profile'), tabBarIcon: tabIcon('person-circle-outline', 'person-circle') }} />

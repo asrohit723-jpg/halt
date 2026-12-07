@@ -2,10 +2,13 @@ import '@/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
+import WebNav from '@/components/web/WebNav';
 import { AuthProvider } from '@/lib/auth';
+import { useWide } from '@/lib/layout';
 import { NotificationsBridge } from '@/lib/notifications';
 import { colors } from '@/lib/theme';
 import { UpdateWatcher } from '@/lib/updates';
@@ -17,6 +20,8 @@ const queryClient = new QueryClient({
 export default function RootLayout() {
   const { t } = useTranslation();
   const pathname = usePathname();
+  // Website in a desktop-sized window: a top navigation bar instead of the phone tab bar (not on sign-in).
+  const wide = useWide();
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
@@ -24,6 +29,8 @@ export default function RootLayout() {
           <NotificationsBridge />
           {/* White clock on the maroon sign-in header, dark everywhere else. */}
           <StatusBar style={pathname === '/sign-in' ? 'light' : 'dark'} />
+          <View style={{ flex: 1 }}>
+          {wide && pathname !== '/sign-in' ? <WebNav /> : null}
           <Stack
             screenOptions={{
               headerTintColor: colors.text,
@@ -54,6 +61,7 @@ export default function RootLayout() {
             <Stack.Screen name="host/booking/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="host/earning/[id]" options={{ headerShown: false }} />
           </Stack>
+          </View>
           <UpdateWatcher />
         </AuthProvider>
       </SafeAreaProvider>

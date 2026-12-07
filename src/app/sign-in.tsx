@@ -10,6 +10,7 @@ import HaltLogo from '@/components/HaltLogo';
 import { Banner, Button, Field, KeyboardRoom, keyboardScrollProps, Segmented, useAndroidFieldAboveKeyboard } from '@/components/ui';
 import i18n, { LANGUAGES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
+import { useWide } from '@/lib/layout';
 import { useNow } from '@/lib/useNow';
 import { usePreview } from '@/lib/preview';
 import { useApp } from '@/lib/store';
@@ -36,6 +37,8 @@ export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const dest = (next && next.startsWith('/') ? next : '/') as '/';
   const insets = useSafeAreaInsets();
+  // Website on a computer: brand panel on the left, the form on the right.
+  const wide = useWide();
   // Coming from "List your place": start on sign-up as a host.
   const [mode, setMode] = useState<Mode>(next === '/host/onboarding' ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
@@ -197,7 +200,7 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.accent }}>
-      <ScrollView ref={scroller} contentContainerStyle={{ flexGrow: 1 }} {...keyboardScrollProps} showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.accent }}>
+      <ScrollView ref={scroller} contentContainerStyle={[{ flexGrow: 1 }, wide && { flexDirection: 'row' }]} {...keyboardScrollProps} showsVerticalScrollIndicator={false} style={{ backgroundColor: colors.accent }}>
         {/* Brand header */}
         <View
           style={{
@@ -205,6 +208,7 @@ export default function SignIn() {
             paddingHorizontal: space.xl,
             paddingBottom: space.xxxl + space.lg,
             overflow: 'hidden',
+            ...(wide ? { flex: 1, justifyContent: 'center', paddingHorizontal: 72, paddingTop: 48, paddingBottom: 72 } : null),
           }}>
           <View
             pointerEvents="none"
@@ -296,6 +300,7 @@ export default function SignIn() {
               fontWeight: '800',
               letterSpacing: -0.5,
               marginTop: space.xl,
+              ...(wide ? { fontSize: 48, lineHeight: 54, letterSpacing: -1.2, marginTop: 64, maxWidth: 520 } : null),
             }}>
             {t('auth.tagline')}
           </Text>
@@ -303,7 +308,8 @@ export default function SignIn() {
             style={{
               gap: 10,
               marginTop: space.lg,
-              display: mode === 'signup' || step === 'code' ? 'none' : 'flex',
+              display: !wide && (mode === 'signup' || step === 'code') ? 'none' : 'flex',
+              ...(wide ? { gap: 16, marginTop: space.xl } : null),
             }}>
             {reasons.map((r) => (
               <View key={r.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -331,6 +337,7 @@ export default function SignIn() {
               </View>
             ))}
           </View>
+          {wide ? <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 15, marginTop: 48 }}>{t('web.appToo')}</Text> : null}
         </View>
 
         {/* Form card */}
@@ -348,6 +355,7 @@ export default function SignIn() {
               paddingBottom: insets.bottom + space.xl,
             },
             shadow,
+            wide && { flex: 1, marginTop: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0, justifyContent: 'center', paddingHorizontal: 72 },
           ]}>
           {step === 'code' ? (
             <CodeStep
@@ -371,7 +379,7 @@ export default function SignIn() {
               info={info}
             />
           ) : (
-            <View style={{ width: '100%', maxWidth: 520, alignSelf: 'center' }}>
+            <View style={{ width: '100%', maxWidth: wide ? 440 : 520, alignSelf: 'center' }}>
               <Segmented<Mode>
                 items={[
                   { key: 'signin', label: t('auth.signIn') },

@@ -30,11 +30,10 @@ export const colors = {
 };
 
 /**
- * Android phones narrower than an iPhone 17 Pro (402 pt), such as 360–393 dp phones or a larger
- * display-size setting: slightly smaller side margins and headings so rows fit without cutting text.
- * iPhone always uses the full sizes.
+ * Android phones and phone-sized web windows narrower than an iPhone 17 Pro (402 pt): slightly smaller
+ * side margins and headings so rows fit without cutting text. iPhone always uses the full sizes.
  */
-export const NARROW = Platform.OS === 'android' && Dimensions.get('window').width < 400;
+export const NARROW = Platform.OS !== 'ios' && Dimensions.get('window').width < 400; // Android phones and phone-sized web windows
 
 export const space = NARROW
   ? { xs: 4, sm: 8, md: 12, lg: 14, xl: 18, xxl: 26, xxxl: 40 }

@@ -14,6 +14,7 @@ import ExploreCard, { usePriceLabel } from '@/components/ExploreCard';
 import Glass from '@/components/Glass';
 import Map, { type MapPoint } from '@/components/Map';
 import PreviewBanner from '@/components/PreviewBanner';
+import HaltLogo from '@/components/HaltLogo';
 import { CoinIcon, EmptyState, ErrorState, Screen, SkeletonList } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { CATS, type Cat } from '@/lib/categories';
@@ -56,7 +57,17 @@ export default function Home() {
       <Screen aboveTabs>
         <PreviewBanner />
         <View style={styles.topRow}>
-          <Text style={[type.small, { fontWeight: '600', color: colors.text }]}>{profile.data?.name ? t('home.hi', { name: profile.data.name }) : 'halt'}</Text>
+          {profile.data?.name ? (
+            // One calm line: the first name, bold. Avatar and profile live on the Profile tab.
+            <Text style={styles.greetName} numberOfLines={1}>
+              {t('home.hi', { name: profile.data.name.split(' ')[0] })}
+            </Text>
+          ) : (
+            <View style={styles.greet}>
+              <HaltLogo size={34} />
+              <Text style={styles.wordmark}>halt</Text>
+            </View>
+          )}
           {session ? (
             wallet.data ? (
               <Pressable onPress={() => router.push('/credits')} style={styles.coins} accessibilityRole="button">
@@ -188,7 +199,10 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md, minHeight: 34 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, marginBottom: space.md, minHeight: 40 },
+  greet: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexShrink: 1 },
+  greetName: { flexShrink: 1, fontSize: 24, lineHeight: 30, color: colors.text, fontWeight: '800', letterSpacing: -0.4 },
+  wordmark: { fontSize: 26, lineHeight: 30, color: colors.text, fontWeight: '800', letterSpacing: -0.8 },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   signIn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
   search: {

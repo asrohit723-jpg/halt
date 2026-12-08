@@ -764,6 +764,12 @@ const en = {
     hostSafe: 'Your bags are safe with us',
     hostClose: 'We close earlier today',
     hostSoon: 'Please message when you are close',
+    youSaid: 'You: {{text}}',
+    startHint: 'No messages yet. Tap to say hello.',
+    unread_one: '{{count}} unread',
+    unread_other: '{{count}} unread',
+    inboxEmptyTitle: 'No conversations yet',
+    inboxEmptyText: 'When you book a store, or a guest books yours, you can message each other here.',
   },
   hostStores: {
     yourStores: 'Your stores',

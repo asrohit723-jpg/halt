@@ -768,6 +768,12 @@ const de: DeepPartial<Dict> = {
     hostSafe: 'Ihr Gepäck ist bei uns sicher',
     hostClose: 'Wir schließen heute früher',
     hostSoon: 'Bitte schreiben Sie, wenn Sie in der Nähe sind',
+    youSaid: 'Sie: {{text}}',
+    startHint: 'Noch keine Nachrichten. Tippen Sie, um Hallo zu sagen.',
+    unread_one: '{{count}} ungelesen',
+    unread_other: '{{count}} ungelesen',
+    inboxEmptyTitle: 'Noch keine Unterhaltungen',
+    inboxEmptyText: 'Wenn Sie einen Laden buchen oder ein Gast Ihren bucht, können Sie sich hier schreiben.',
   },
   hostStores: {
     yourStores: 'Deine Standorte',

@@ -3,7 +3,9 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from './auth';
-import { isPreview } from './preview';
+import { isPreview, PREVIEW_BOOKINGS, PREVIEW_HOST_BOOKINGS } from './preview';
+import { BOOKING_SELECT, type Booking } from './queries';
+import { useApp } from './store';
 import { supabase } from './supabase';
 
 export interface ChatMessage {
@@ -142,6 +144,7 @@ export function useSendMessage(bookingId: string | undefined) {
       return { tempId: temp.id };
     },
     onSuccess: (row, _body, ctx) => {
+      qc.invalidateQueries({ queryKey: ['inbox'] });
       qc.setQueryData<ChatMessage[]>(key(bookingId), (old) =>
         addMessage(
           (old ?? []).filter((x) => x.id !== ctx?.tempId),
@@ -179,4 +182,81 @@ export function useUnreadCount(bookingId: string | undefined) {
       return count ?? 0;
     },
   });
+}
+
+/** One booking's thread in the Messages list. */
+export interface Conversation {
+  booking: Booking;
+  /** Newest message, or none yet (an open booking can always be messaged). */
+  last: ChatMessage | null;
+  /** The newest message is one I sent. */
+  lastMine: boolean;
+  unread: number;
+  /** I am the traveller of this booking (else I host it). */
+  asTraveller: boolean;
+}
+
+const OPEN = ['reserved', 'confirmed', 'checked_in', 'partially_released', 'overstay'];
+
+/**
+ * Every conversation the signed-in user can have: threads with messages, plus open bookings (as traveller
+ * or as host) that have none yet, newest activity first. RLS limits both queries to the user's own bookings.
+ */
+export function useInbox() {
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  const mode = useApp((s) => s.mode);
+  return useQuery({
+    queryKey: ['inbox', uid, isPreview() ? mode : null],
+    enabled: !!uid,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<Conversation[]> => {
+      let bookings: Booking[];
+      let messages: ChatMessage[];
+      if (isPreview()) {
+        bookings = ((mode === 'host' ? PREVIEW_HOST_BOOKINGS : PREVIEW_BOOKINGS) as Booking[]).filter((b) => OPEN.includes(b.status));
+        messages = bookings.flatMap((b) => previewThread(b.id));
+      } else {
+        const [m, open] = await Promise.all([
+          supabase.from('messages').select(COLUMNS).order('created_at', { ascending: false }).limit(500),
+          supabase.from('bookings').select('id').in('status', OPEN).order('drop_at').limit(50),
+        ]);
+        if (m.error) throw m.error;
+        if (open.error) throw open.error;
+        messages = (m.data ?? []) as ChatMessage[];
+        const ids = [...new Set([...messages.map((x) => x.booking_id), ...(open.data ?? []).map((x) => x.id as string)])];
+        if (!ids.length) return [];
+        const b = await supabase.from('bookings').select(BOOKING_SELECT).in('id', ids);
+        if (b.error) throw b.error;
+        bookings = (b.data ?? []) as unknown as Booking[];
+      }
+      const out = bookings.map((booking): Conversation => {
+        const thread = messages.filter((x) => x.booking_id === booking.id);
+        const last = thread.reduce<ChatMessage | null>((a, x) => (!a || x.created_at > a.created_at ? x : a), null);
+        const unread = thread.filter((x) => x.sender_id !== uid && !x.read_at).length;
+        const asTraveller = isPreview() ? mode !== 'host' : booking.traveller_id === uid;
+        return { booking, last, lastMine: !!last && last.sender_id === uid, unread, asTraveller };
+      });
+      const at = (c: Conversation) => c.last?.created_at ?? c.booking.created_at;
+      return out.sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
+    },
+  });
+}
+
+/** Keeps the Messages list and its unread count current while the app is open. Mount once. */
+export function useInboxLive() {
+  const qc = useQueryClient();
+  const { session } = useAuth();
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid || isPreview()) return;
+    // Realtime applies the same RLS: only messages of the user's own bookings arrive.
+    const channel = supabase
+      .channel(`inbox:${uid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => qc.invalidateQueries({ queryKey: ['inbox'] }))
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [uid, qc]);
 }

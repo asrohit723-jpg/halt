@@ -66,7 +66,10 @@ export default function ChatScreen() {
   useEffect(() => {
     if (!id || !uid || !incomingUnread) return;
     markMessagesRead(id)
-      .then(() => qc.invalidateQueries({ queryKey: ['messages', id] }))
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ['messages', id] });
+        qc.invalidateQueries({ queryKey: ['inbox'] }); // the unread count on the floating Messages button
+      })
       .catch(() => {});
   }, [id, uid, incomingUnread, qc]);
 

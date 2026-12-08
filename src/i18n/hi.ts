@@ -768,6 +768,12 @@ const hi: DeepPartial<Dict> = {
     hostSafe: 'आपके बैग हमारे पास सुरक्षित हैं',
     hostClose: 'आज हम जल्दी बंद हो रहे हैं',
     hostSoon: 'पास पहुँचने पर कृपया संदेश भेजें',
+    youSaid: 'आप: {{text}}',
+    startHint: 'अभी कोई संदेश नहीं। नमस्ते कहने के लिए टैप करें।',
+    unread_one: '{{count}} अपठित',
+    unread_other: '{{count}} अपठित',
+    inboxEmptyTitle: 'अभी कोई बातचीत नहीं',
+    inboxEmptyText: 'जब आप कोई स्टोर बुक करते हैं, या कोई मेहमान आपका स्टोर बुक करता है, तो आप यहाँ एक-दूसरे को संदेश भेज सकते हैं।',
   },
   hostStores: {
     yourStores: 'आपके स्टोर',
